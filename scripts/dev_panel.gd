@@ -1,0 +1,102 @@
+class_name DevPanel
+extends PanelContainer
+## Testing knobs (not for players): light, camera, glass size, frame rate, and putting the six classic drinks back.
+## Sliders go well past their defaults and typed numbers may go past the slider's ends.
+
+var main: Node
+
+var _fps: Label
+
+
+func _ready() -> void:
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.08, 0.05, 0.03, 0.88)
+	bg.set_corner_radius_all(10)
+	bg.content_margin_left = 14
+	bg.content_margin_right = 14
+	bg.content_margin_top = 10
+	bg.content_margin_bottom = 10
+	add_theme_stylebox_override("panel", bg)
+	custom_minimum_size.x = 420
+	var v := VBoxContainer.new()
+	add_child(v)
+	_fps = _text("", v)
+	_slider(v, "Lantern light", 0.0, 8.0, main.lamp_energy, 0.05,
+		"How bright the three glass-float lanterns over the bar are. 0 = out (only the room's fill and the shelf glow "
+		+ "remain), 8 = blazing, washing out the bar top. Default 1.15. They flicker a little either way.",
+		func(x): main.lamp_energy = x)
+	_slider(v, "Room glow", 0.0, 3.0, main.env.ambient_light_energy, 0.05,
+		"Light that comes from nowhere in particular and fills the shadows. 0 = only the lamps light anything "
+		+ "(deep, dark corners), 3 = flat and evenly lit. Default 0.35.",
+		func(x): main.env.ambient_light_energy = x)
+	_slider(v, "Exposure", 0.1, 4.0, main.env.tonemap_exposure, 0.05,
+		"Brightens or darkens the whole picture, as a camera's exposure would. Default 0.95.",
+		func(x): main.env.tonemap_exposure = x)
+	_slider(v, "Lens (degrees)", 15.0, 110.0, main.cam.fov, 1.0,
+		"How wide the camera sees, top to bottom, in degrees. Low = zoomed and flat, like a long lens; high = wide "
+		+ "and bent at the edges. Default 42. The overview steps back or in to keep the bar in frame.",
+		func(x):
+			main.cam.fov = x
+			main.cam.overview())
+	_slider(v, "Glass size", 0.3, 4.0, main.glass_scale, 0.05,
+		"Size of every drink's glass, times. 1 = the models as built (about one and a half times life size), "
+		+ "default 1.3. Above about 2 the tall ones reach the shelf above.",
+		func(x):
+			main.glass_scale = x
+			main._refresh_drinks())
+	var reset := Button.new()
+	reset.text = "Put back the six classics (replaces every drink)"
+	reset.tooltip_text = "Throws away the saved list and starts again from Mai Tai, Zombie, Painkiller, Jungle Bird, " \
+		+ "Navy Grog and Daiquiri. Cannot be undone."
+	reset.pressed.connect(func(): main.book.reset_to_seeds())
+	v.add_child(reset)
+
+
+func _text(t: String, parent: Control) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", 20)
+	parent.add_child(l)
+	return l
+
+
+func _slider(parent: Control, title: String, lo: float, hi: float, value: float, step: float, tip: String,
+		set_it: Callable) -> void:
+	var h := HBoxContainer.new()
+	h.tooltip_text = tip
+	parent.add_child(h)
+	var l := _text(title, h)
+	l.custom_minimum_size.x = 150
+	l.tooltip_text = tip
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = value
+	s.custom_minimum_size.x = 150
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.tooltip_text = tip
+	h.add_child(s)
+	var box := SpinBox.new()
+	box.min_value = lo
+	box.max_value = hi
+	box.step = step
+	box.allow_greater = true
+	box.allow_lesser = true
+	box.value = value
+	box.tooltip_text = tip
+	h.add_child(box)
+	s.value_changed.connect(func(x):
+		if not is_equal_approx(box.value, x):
+			box.value = x
+		set_it.call(x))
+	box.value_changed.connect(func(x):
+		if not is_equal_approx(s.value, x):
+			s.set_value_no_signal(x)
+		set_it.call(x))
+
+
+func _process(_d: float) -> void:
+	if visible:
+		_fps.text = "%d fps" % Engine.get_frames_per_second()
