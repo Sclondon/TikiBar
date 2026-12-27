@@ -5,9 +5,9 @@ Read `README.md` first (controls, layout, commands, tests owed). Placeholder nam
 ## The user's calls (2026-12-26, through the orchestrator)
 
 - A small 3D tiki bar in Godot, like their other games, phone first; the list of cocktails is **just for them**.
-- It will be **a page on the Scareathon site (not a cart)**, embedded in an iframe, so the web export must work and it
-  must read well in a full desktop browser page as well as phone portrait. The orchestrator makes the site page; this
-  project does not touch the site repo.
+- First "a page on the site" "instead of a cart"; then, replacing that: "Yes save it to your account, and it should be an
+  arcade cart and just give a me a link straight to its page". So it is **a cart AND a page**: the cart (`games.tsx`, open
+  to everyone, no scores) opens `/tiki-bar` in the cabinet. It must read well in a full desktop page and phone portrait.
 - Published 2026-12-26 on their "Push": public repo Sclondon/TikiBar (Pages serves `build/`), site page `/tiki-bar`. Bump `?v=` in the site's `src/pages/TikiBar/page.tsx` with each game push.
 - Stage: layout. They are still shaping it, so no test suites yet (the owed list is in the README).
 
@@ -20,8 +20,8 @@ Read `README.md` first (controls, layout, commands, tests owed). Placeholder nam
 - The room: woven walls, plank floor, bamboo-fronted bar with a koa top, shelves on tapa cloth, thatch on a bamboo
   beam held by two carved tiki posts, three glass-float lanterns. Warm lamp light plus a faint teal fill.
 - Fonts Kavoon (names) and Fredoka (text), both OFL.
-- Data format (`user://cocktails.json`): `{version: 1, drinks: [{id, name, glass, colour "#rrggbb",
-  ingredients [{amount, item}], method, garnish, notes, rating 0-5}]}`. Amounts are free text ("3/4 oz", "6 drops").
+- Data format (`user://cocktails.json`): `{version: 2, deleted: {id: edited}, drinks: [{id, name, glass, colour "#rrggbb",
+  ingredients [{amount, item}], method, garnish, notes, rating 0-5, edited}]}`. Amounts are free text ("3/4 oz", "6 drops").
 
 ## UI concept (made before building, as the user asks for game UI)
 
@@ -51,18 +51,35 @@ on the left.
   `tools/patch_web_gl.js` after every export. Saving checked in headless Chrome inside an iframe: the file lands in
   IndexedDB (`/userfs/godot/app_userdata/Tiki Bar/cocktails.json`).
 
+## Saving to the account (2026-12-26: the user asked for it; the rules are Claude's)
+
+- Path: `drink_book.gd` -> `account_link.gd` -> window messages -> the site's `src/pages/TikiBar/page.tsx` ->
+  `usePetSave(session, "tikibar", 0)` -> `/pet-save/tikibar` (table `pet_saves`, one JSON for each account).
+- Never lose the list: nothing is sent until the account's list has been fetched and joined in; a failed fetch is asked
+  again every 20 s. Each drink carries `edited` (ms; 0 = an untouched starter). Joining: the newest copy of a drink
+  wins; one found on only one side is kept, except untouched starters, which never add to an account's list.
+- `deleted` holds which edit was thrown away, not when: a deletion never takes a copy edited since on another device.
+- Files: `cocktails.json` (signed out), `cocktails_<account>.json`, `cocktails_last.json` (whose to show at start). The
+  signed-out list goes to the first account to sign in on that browser and is then marked `claimed_by`. Version 1 files
+  (no edit times) are compared with the starters, so never change a starter's text without keeping the old one to compare.
+- Why joined drink by drink and not "last save wins": an old tab on a phone would wipe what was added on the PC. The game
+  asks again whenever its page comes back to the front.
+- Known limits: a whole drink wins, not each field; past 28 drinks (two lists joined) the rest are kept but not shown.
+
 ## Gotchas met here
 
 - Godot 4.8 treats "variable type inferred from a Variant" as an error in this project's defaults: type the result of
   `Callable.call()` (`var body: PackedVector2Array = P.call(...)`).
 - A prism's side faces must run against its front cap's edge order, or the inside-out check finds a third of them
   reversed (fixed in `tiki_shapes.prism`).
+- In headless Chrome the game can take over 15 s to say TIKIBAR_HELLO: wait for the message, not a time.
 - `tests/shots.gd` reads the real save file (the user's list on this PC), so it must never write.
 
 ## State (2026-12-26)
 
 First pass done: the bar, six classics, card view/edit/add/delete/rate, dev panel, web export checked in a browser.
-Not yet: the owed tests (README), a real phone. The site page is live (site PR #331).
+Not yet: the owed tests (README), a real phone. Account saving and the cart were added
+the same day (tested with `tests/save.gd` and in a browser with a stand-in account; no real signed-in save checked yet).
 Portrait overview (orchestrator follow-up, same day): the camera starts close (`phone_width` 1.75 m across, target
 `phone_target`) so the counter, drinks and shelves fill a phone, the bar's ends cropped; one-finger drag there slides
 along the bar (to x ±1.3, past the end drinks at ±1.25) and tilts a little instead of orbiting. Wide screens keep the
