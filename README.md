@@ -9,7 +9,8 @@ Local git repo only (no GitHub remote yet).
 
 ## Using it
 
-- Drag (one finger or the mouse) to look round the bar; pinch or the mouse wheel to come closer.
+- Drag (one finger or the mouse) to look round the bar (on a phone held upright it slides along the bar); pinch or
+  the mouse wheel to come closer.
 - Tap a drink: the camera glides to it and its card opens (name, glass, stars, ingredients with amounts, method,
   garnish, notes). Tap a star to rate it (tap the same star again to clear).
 - Card buttons: pencil = edit, bin = delete (then tick to confirm, cross to keep), cross at the corner = close.
