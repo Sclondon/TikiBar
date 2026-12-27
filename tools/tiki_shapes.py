@@ -20,6 +20,11 @@ MATS = {
     "coconut": ("coconut", None, 0.9, 1, 0),
     "rope": ("rope", None, 0.95, 1, 0),
     "tapa": ("tapa", None, 0.9, 1, 0),
+    "bottles": ("bottles", None, 0.12, 1, 0),
+    "brass": ("brass", None, 0.35, 1, 0),
+    "view": ("view_dusk_sea", None, 1.0, 1, 0),
+    "neon": (None, (1.0, 0.45, 0.2), 0.4, 1, 0.9),
+    "holo": (None, (0.4, 0.95, 0.95), 0.4, 0.2, 0.5),
     "bone": (None, (0.93, 0.87, 0.74), 0.6, 1, 0),
     "shadow": (None, (0.08, 0.05, 0.03), 1.0, 1, 0),
     "glass": (None, (0.85, 0.95, 0.92), 0.05, 0.28, 0),
@@ -297,11 +302,13 @@ def join_by_material(keep=()):
         objs[0].name = "m_" + name
 
 
-def export(blend_path, glb_path, join=True, keep=()):
-    """Saves the .blend with every part separate (to edit), then joins parts by material for the .glb."""
+def export(blend_path, glb_path, join=True, keep=(), images=True):
+    """Saves the .blend with every part separate (to edit), then joins parts by material for the .glb.
+    images=False leaves the pictures out: the game gives each material its look by name (scripts/looks.gd), so models
+    share one copy of every picture."""
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     if join:
         join_by_material(keep)
     bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB", export_apply=True, export_yup=True,
-                              export_image_format="AUTO")
+                              export_image_format="AUTO" if images else "NONE")
     print("EXPORTED", glb_path)

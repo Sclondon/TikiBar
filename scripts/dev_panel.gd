@@ -22,8 +22,8 @@ func _ready() -> void:
 	add_child(v)
 	_fps = _text("", v)
 	_slider(v, "Lantern light", 0.0, 8.0, main.lamp_energy, 0.05,
-		"How bright the three glass-float lanterns over the bar are. 0 = out (only the room's fill and the shelf glow "
-		+ "remain), 8 = blazing, washing out the bar top. Default 1.15. They flicker a little either way.",
+		"How bright the lantern light round the bar and the light over the bottles are. 0 = out (only the light in the "
+		+ "roof remains), 8 = blazing, washing out the bar top. Default 1.15. They flicker a little either way.",
 		func(x): main.lamp_energy = x)
 	_slider(v, "Room glow", 0.0, 3.0, main.env.ambient_light_energy, 0.05,
 		"Light that comes from nowhere in particular and fills the shadows. 0 = only the lamps light anything "
@@ -34,13 +34,13 @@ func _ready() -> void:
 		func(x): main.env.tonemap_exposure = x)
 	_slider(v, "Lens (degrees)", 15.0, 110.0, main.cam.fov, 1.0,
 		"How wide the camera sees, top to bottom, in degrees. Low = zoomed and flat, like a long lens; high = wide "
-		+ "and bent at the edges. Default 42. The overview steps back or in to keep the bar in frame.",
+		+ "and bent at the edges. Default 42 on a wide screen, 58 on a phone held upright. The overview steps back or in to keep the bar in frame; turning a phone or resizing the window puts it back.",
 		func(x):
 			main.cam.fov = x
 			main.cam.overview())
 	_slider(v, "Glass size", 0.3, 4.0, main.glass_scale, 0.05,
 		"Size of every drink's glass, times. 1 = the models as built (about one and a half times life size), "
-		+ "default 1.3. Above about 2 the tall ones reach the shelf above.",
+		+ "default 1.3. Above about 2 neighbours round the counter touch.",
 		func(x):
 			main.glass_scale = x
 			main._refresh_drinks())

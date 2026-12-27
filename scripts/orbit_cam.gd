@@ -1,56 +1,54 @@
 class_name OrbitCam
 extends Camera3D
-## Looks round the bar: one finger (or the mouse) drags to turn (on a portrait screen it slides along the bar), two
-## fingers pinch (or the wheel) to come closer.
-## `look_at_spot` glides in to a drink and shifts the picture so it sits clear of the card; `overview` glides back.
+## Goes round the round bar: one finger (or the mouse) drags all the way round, with no stops; two fingers pinch (or the
+## wheel) to come closer. It always looks from outside toward the middle, at a point that rides the ring the drinks
+## stand on, so nothing in the room can get in the way and zooming in lands on the drinks.
+## `look_at_spot` glides round to a drink and shifts the picture so it sits clear of the card; `overview` glides back
+## out where it is.
 
 signal dragged
+signal turned(by: Vector2)  # a one-finger drag while `hold` is on (a drink is being shown): turns the drink instead
 
-var target := Vector3(0, 1.6, -0.5)
-var yaw := 0.0  # radians, 0 = facing the bar
-var pitch := -0.12
-var dist := 7.0
-var frame_width := 3.3  # metres of bar the overview fits across a wide screen
-var phone_width := 1.75  # metres across a portrait screen: closer, the bar's ends cropped; a drag slides along it
-var phone_target := Vector3(0, 1.5, -0.45)
-var pan_limit := 1.3  # how far along the bar a portrait drag slides (the end drinks stand at 1.25)
-var frame_height := 3.5
-var yaw_limit := deg_to_rad(55.0)
-var pitch_min := deg_to_rad(-38.0)
-var pitch_max := deg_to_rad(12.0)
+var hold := false
+var yaw := 0.0  # radians round the bar, 0 = the front; grows without end
+var pitch := -0.1
+var dist := 4.0  # from the ring point to the camera
+var ring := 1.5  # the ring the camera looks at (the drinks stand at 1.5)
+var height := 1.85
+var phone_width := 2.15  # metres of the counter's front across a portrait screen: close, the bar's sides cropped
+var frame_height := 3.5  # metres top to bottom at the counter on a wide screen
+var phone_fov := 58.0
+var wide_fov := 42.0
+var phone_height := 2.05
+var wide_height := 2.1
+var pitch_min := deg_to_rad(-30.0)
+var pitch_max := deg_to_rad(14.0)
 var dist_min := 0.6
-var dist_max := 11.0
-var room_half_width := 3.0  # the camera stays inside the side walls
+var dist_max := 4.6  # keeps the camera inside the palms and the wall (they start at 6.2 from the middle)
 
-var _goal_target := Vector3(0, 1.6, -0.5)
-var _goal_dist := 7.0
+var _goal_yaw := 0.0  # only followed while gliding to a drink
+var _gliding := false
+var _goal_ring := 1.5
+var _goal_height := 1.85
+var _goal_pitch := -0.1
+var _goal_dist := 4.0
 var _goal_offset := Vector2.ZERO
 var _touches := {}
 var _pinch_from := 0.0
 var _vel := Vector2.ZERO  # drag fling, radians a second
 var _overview := true
-var _pan_vel := 0.0  # portrait slide fling, metres a second
+var _settling := false  # pitch still easing to its goal
 
 
 func _ready() -> void:
-	fov = 42.0
 	near = 0.05
 	far = 60.0
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	dist = _goal_dist
-	target = _goal_target
+	height = _goal_height
+	pitch = _goal_pitch
 	_apply()
-
-
-func fit_distance() -> float:
-	var vp := get_viewport().get_visible_rect().size
-	var aspect: float = vp.x / max(vp.y, 1.0)
-	var half_v := deg_to_rad(fov) * 0.5
-	var half_h := atan(tan(half_v) * aspect)
-	if portrait():
-		return phone_width * 0.5 / tan(half_h)
-	return max(frame_height * 0.5 / tan(half_v), frame_width * 0.5 / tan(half_h))
 
 
 func portrait() -> bool:
@@ -58,62 +56,73 @@ func portrait() -> bool:
 	return vp.y >= vp.x * 0.9
 
 
-## Portrait overview: one finger slides along the bar instead of turning round it.
-func sliding() -> bool:
-	return _overview and portrait()
+func _half_tan() -> Vector2:
+	var vp := get_viewport().get_visible_rect().size
+	var v := tan(deg_to_rad(fov) * 0.5)
+	return Vector2(v * vp.x / maxf(vp.y, 1.0), v)
+
+
+func fit_distance() -> float:
+	var t := _half_tan()
+	var d := phone_width * 0.5 / t.x if portrait() else frame_height * 0.5 / t.y
+	return clampf(d, dist_min, dist_max)
 
 
 func _fit() -> void:
+	fov = phone_fov if portrait() else wide_fov
 	if _overview:
 		overview()
 
 
 func overview() -> void:
 	_overview = true
-	if portrait():
-		_goal_target = Vector3(clamp(_goal_target.x, -pan_limit, pan_limit), phone_target.y, phone_target.z)
-		yaw = 0.0
-		pitch = -0.08
-	else:
-		_goal_target = Vector3(0, 1.6, -0.5)
+	_gliding = false
+	_settling = true
+	_goal_ring = 1.5
+	_goal_height = phone_height if portrait() else wide_height
+	_goal_pitch = -0.08
 	_goal_dist = fit_distance()
 	_goal_offset = Vector2.ZERO
 
 
-## Glide in to `spot`; `screen_shift` moves where it sits on screen (fractions of the view: +x right, +y up).
+## Glide round to `spot`; `screen_shift` moves where it sits on screen (fractions of the view: +x right, +y up).
 func look_at_spot(spot: Vector3, close: float, screen_shift: Vector2) -> void:
 	_overview = false
-	_goal_target = spot
+	_gliding = true
+	_settling = true
+	_vel = Vector2.ZERO
+	_goal_yaw = yaw + wrapf(atan2(spot.x, spot.z) - yaw, -PI, PI)  # the short way round
+	_goal_ring = Vector2(spot.x, spot.z).length()
+	_goal_height = spot.y
+	_goal_pitch = -0.2
 	_goal_dist = close
-	var half_v := tan(deg_to_rad(fov) * 0.5) * close
-	var vp := get_viewport().get_visible_rect().size
-	var half_h: float = half_v * vp.x / max(vp.y, 1.0)
-	_goal_offset = Vector2(-screen_shift.x * 2.0 * half_h, -screen_shift.y * 2.0 * half_v)
-	yaw = clamp(yaw, -0.5, 0.5)
-	pitch = clamp(pitch, -0.35, 0.1)
+	var t := _half_tan() * close
+	_goal_offset = Vector2(-screen_shift.x * 2.0 * t.x, -screen_shift.y * 2.0 * t.y)
 
 
 func _process(delta: float) -> void:
 	var k := 1.0 - exp(-delta * 5.0)
-	target = target.lerp(_goal_target, k)
-	dist = lerp(dist, _goal_dist, k)
-	h_offset = lerp(h_offset, _goal_offset.x, k)
-	v_offset = lerp(v_offset, _goal_offset.y, k)
+	ring = lerpf(ring, _goal_ring, k)
+	height = lerpf(height, _goal_height, k)
+	dist = lerpf(dist, _goal_dist, k)
+	h_offset = lerpf(h_offset, _goal_offset.x, k)
+	v_offset = lerpf(v_offset, _goal_offset.y, k)
+	if _gliding:
+		yaw = lerpf(yaw, _goal_yaw, k)
+	if _settling:
+		pitch = lerpf(pitch, _goal_pitch, k)
 	if _touches.is_empty() and _vel.length() > 0.001:
-		yaw = clamp(yaw + _vel.x * delta, -yaw_limit, yaw_limit)
-		pitch = clamp(pitch + _vel.y * delta, pitch_min, pitch_max)
-		_vel *= exp(-delta * 4.0)
-	if _touches.is_empty() and absf(_pan_vel) > 0.001:
-		_goal_target.x = clamp(_goal_target.x + _pan_vel * delta, -pan_limit, pan_limit)
-		_pan_vel *= exp(-delta * 4.0)
+		yaw += _vel.x * delta
+		pitch = clampf(pitch + _vel.y * delta, pitch_min, pitch_max)
+		_vel *= exp(-delta * 3.0)
 	_apply()
 
 
 func _apply() -> void:
-	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
-	var p := target + b * Vector3(0, 0, dist)
-	p.x = clamp(p.x, -room_half_width, room_half_width)
-	p.y = max(p.y, 0.25)
+	var out := Vector3(sin(yaw), 0, cos(yaw))
+	var target := out * ring + Vector3(0, height, 0)
+	var p := target + Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Vector3(0, 0, dist)
+	p.y = maxf(p.y, 0.4)
 	global_transform = Transform3D(Basis.looking_at(target - p, Vector3.UP), p)
 
 
@@ -122,7 +131,6 @@ func handle(event: InputEvent) -> bool:
 		if event.pressed:
 			_touches[event.index] = event.position
 			_vel = Vector2.ZERO
-			_pan_vel = 0.0
 			if _touches.size() == 2:
 				_pinch_from = _spread()
 		else:
@@ -133,19 +141,18 @@ func handle(event: InputEvent) -> bool:
 		_touches[event.index] = event.position
 		var vp := get_viewport().get_visible_rect().size
 		if _touches.size() == 1:
-			if sliding():
-				var across: float = 2.0 * dist * tan(atan(tan(deg_to_rad(fov) * 0.5) * vp.x / max(vp.y, 1.0)))
-				var dx: float = -(event.position.x - last.x) / max(vp.x, 1.0) * across
-				_goal_target.x = clamp(_goal_target.x + dx, -pan_limit, pan_limit)
-				target.x = clamp(target.x + dx, -pan_limit, pan_limit)
-				_pan_vel = dx / max(get_process_delta_time(), 0.008) * 0.5
-				pitch = clamp(pitch - (event.position.y - last.y) / max(vp.y, 1.0) * 1.2, -0.35, 0.1)
-				dragged.emit()
+			var by: Vector2 = (event.position - last) / maxf(vp.y, 1.0)
+			if hold:
+				turned.emit(by)
 				return true
-			var d: Vector2 = (event.position - last) / max(vp.y, 1.0) * 2.6
-			yaw = clamp(yaw - d.x, -yaw_limit, yaw_limit)
-			pitch = clamp(pitch - d.y, pitch_min, pitch_max)
-			_vel = Vector2(-d.x, -d.y) / max(get_process_delta_time(), 0.008) * 0.5
+			_gliding = false
+			_settling = false
+			# the counter's front follows the finger, a little faster so a full round is a few swipes
+			var metres: float = by.x * 2.0 * dist * _half_tan().y
+			var d := Vector2(-metres / 1.84 * 1.35, -by.y * 1.6)
+			yaw += d.x
+			pitch = clampf(pitch + d.y, pitch_min, pitch_max)
+			_vel = _vel.lerp(d / maxf(get_process_delta_time(), 0.008) * 0.7, 0.5)
 			dragged.emit()
 		elif _touches.size() == 2:
 			var s := _spread()
@@ -166,10 +173,14 @@ func handle(event: InputEvent) -> bool:
 	return false
 
 
+## Coming closer also brings the look point down from the whole bar to the drinks on the counter.
 func _zoom(f: float) -> void:
+	_goal_dist = clampf(_goal_dist * f, dist_min, dist_max)
+	if hold:
+		return
 	_overview = false
-	_goal_dist = clamp(_goal_dist * f, dist_min, dist_max)
-	dist = clamp(dist * f, dist_min, dist_max)
+	var near_t := clampf(inverse_lerp(1.0, fit_distance(), _goal_dist), 0.0, 1.0)
+	_goal_height = lerpf(1.3, phone_height if portrait() else wide_height, near_t)
 
 
 func _spread() -> float:
