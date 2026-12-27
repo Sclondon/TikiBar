@@ -5,9 +5,9 @@ Read `README.md` first (controls, layout, commands, tests owed). Placeholder nam
 ## The user's calls (2026-12-26, through the orchestrator)
 
 - A small 3D tiki bar in Godot, like their other games, phone first; the list of cocktails is **just for them**.
-- It will be **a page on the Scareathon site (not a cart)**, embedded in an iframe, so the web export must work and it
-  must read well in a full desktop browser page as well as phone portrait. The orchestrator makes the site page; this
-  project does not touch the site repo.
+- First "a page on the site" "instead of a cart"; then, replacing that: "Yes save it to your account, and it should be an
+  arcade cart and just give a me a link straight to its page". So it is **a cart AND a page**: the cart (`games.tsx`, open
+  to everyone, no scores) opens `/tiki-bar` in the cabinet. It must read well in a full desktop page and phone portrait.
 - Published 2026-12-26 on their "Push": public repo Sclondon/TikiBar (Pages serves `build/`), site page `/tiki-bar`. Bump `?v=` in the site's `src/pages/TikiBar/page.tsx` with each game push.
 - Stage: layout. They are still shaping it, so no test suites yet (the owed list is in the README).
 
@@ -21,8 +21,9 @@ proper high quality models as well as better thatching, indoor palms and other d
 straight bar, it should be a circular bar you can go all the way around."
 
 Claude's picks for it (change freely):
-- Drinks stand only on the ring counter (28 places at r 1.5; the old shelves now hold bottles). They keep the list's
-  order: the first six across the front, left to right, then on round to the right.
+- Drinks stand only on the ring counter (the old shelves now hold bottles). 56 places: the first 28 in an outer row, in
+  the list's order (the first six across the front, left to right, then on round to the right), the next 28 in an inner
+  row that stands in the outer row's gaps.
 - The hologram jukebox crowns the bottle tower in the middle, so the hologram shows from every side and fills the tall
   phone screen. Four totems stand between the bottle bays, faces outward, and carry the canopy.
 - The room is 15 m across so the camera never meets the wall. **Keep r 2.2 to 6.1 clear up to 4.4 m high**: the
@@ -34,12 +35,14 @@ Claude's picks for it (change freely):
 - 28 bottle kinds (the asked-for ones, plus a second dasher bottle); 72 bottles on three shelves, opaque and painted
   (liquid, clear glass above it, label, cap in one picture), not see-through: 72 clear bottles would not sort and
   would cost a phone too much.
+- A concept picture (not approved by the user as of this branch) shows the jukebox on the floor by the wall instead;
+  from the opening view on a phone the bar would hide it there.
 - Eight portholes, real holes in the wall. The outside is dusk over the sea for now, only to have something there.
 
 How it is put together:
 - `scripts/bar_room.gd` builds the room from `models/round_bar.glb` and stands separate models on its marked places
   (empties): `place_totem_0..3`, `place_palm_0..7`, `place_jukebox`, `place_hang_0..7` (canopy edge),
-  `place_ceiling_0..7`, `drink_00..27`, `lamp_0..3`, `porthole_0..7`. `room.places("place_hang_")` gives them, turned
+  `place_ceiling_0..7`, `drink_00..55`, `lamp_0..3`, `porthole_0..7`. `room.places("place_hang_")` gives them, turned
   to face outward (wall ones face the bar). `room.hologram` is where a hologram stands (0.8 m tall, 0.9 m wide).
 - **Swapping a stand-in**: replace `models/totem.glb`, `models/palm.glb` or `models/jukebox.glb` (keep the foot at the
   origin and the front to Blender -Y; sizes in each build script's header). Copies are melted into one draw a material.
@@ -59,11 +62,12 @@ How it is put together:
 
 - Seeding a first visit with six classics (Mai Tai, Zombie, Painkiller, Jungle Bird, Navy Grog, Daiquiri), specs
   from the usual published versions, ratings and notes left empty for the user.
-- Which glass each seed sits in, the six glass kinds, the ten liquid colours, the 28 places, glasses at about 2x life size (models 1.5x, `glass_scale` 1.3) so they read on a phone.
+- Which glass each seed sits in, the six glass kinds, the ten liquid colours, the 56 places, glasses at about 2x
+  life size (models 1.5x, `glass_scale` 1.3) so they read on a phone.
 - Woven walls, plank floor, bamboo front, koa tops, tapa cloth, warm lamp light with a faint teal fill.
 - Fonts Kavoon (names) and Fredoka (text), both OFL.
-- Data format (`user://cocktails.json`): `{version: 1, drinks: [{id, name, glass, colour "#rrggbb",
-  ingredients [{amount, item}], method, garnish, notes, rating 0-5}]}`. Amounts are free text ("3/4 oz", "6 drops").
+- Data format (`user://cocktails.json`): `{version: 2, deleted: {id: edited}, drinks: [{id, name, glass, colour "#rrggbb",
+  ingredients [{amount, item}], method, garnish, notes, rating 0-5, edited}]}`. Amounts are free text ("3/4 oz", "6 drops").
 
 ## UI concept (made before building, as the user asks for game UI)
 
@@ -92,16 +96,33 @@ on the left.
   `tools/patch_web_gl.js` after every export. Saving checked in headless Chrome inside an iframe: the file lands in
   IndexedDB (`/userfs/godot/app_userdata/Tiki Bar/cocktails.json`).
 
+## Saving to the account (2026-12-26: the user asked for it; the rules are Claude's)
+
+- Path: `drink_book.gd` -> `account_link.gd` -> window messages -> the site's `src/pages/TikiBar/page.tsx` ->
+  `usePetSave(session, "tikibar", 0)` -> `/pet-save/tikibar` (table `pet_saves`, one JSON for each account).
+- Never lose the list: nothing is sent until the account's list has been fetched and joined in; a failed fetch is asked
+  again every 20 s. Each drink carries `edited` (ms; 0 = an untouched starter). Joining: the newest copy of a drink
+  wins; one found on only one side is kept, except untouched starters, which never add to an account's list.
+- `deleted` holds which edit was thrown away, not when: a deletion never takes a copy edited since on another device.
+- Files: `cocktails.json` (signed out), `cocktails_<account>.json`, `cocktails_last.json` (whose to show at start). The
+  signed-out list goes to the first account to sign in on that browser and is then marked `claimed_by`. Version 1 files
+  (no edit times) are compared with the starters, so never change a starter's text without keeping the old one to compare.
+- Why joined drink by drink and not "last save wins": an old tab on a phone would wipe what was added on the PC. The game
+  asks again whenever its page comes back to the front.
+- Known limits: a whole drink wins, not each field; past 56 drinks (two lists joined) the rest are kept but not shown.
+
 ## Gotchas met here
 
 - Godot 4.8 treats "variable type inferred from a Variant" as an error in this project's defaults: type the result of
   `Callable.call()` (`var body: PackedVector2Array = P.call(...)`).
 - A prism's side faces must run against its front cap's edge order, or the inside-out check finds a third of them
   reversed (fixed in `tiki_shapes.prism`).
+- In headless Chrome the game can take over 15 s to say TIKIBAR_HELLO: wait for the message, not a time.
 - `tests/shots.gd` reads the real save file (the user's list on this PC), so it must never write.
 
 ## State (2026-12-26)
 
 First pass done: the bar, six classics, card view/edit/add/delete/rate, dev panel, web export checked in a browser.
-Not yet: the owed tests (README), a real phone. The site page is live (site PR #331).
+Not yet: the owed tests (README), a real phone. Account saving and the cart were added
+the same day (tested with `tests/save.gd` and in a browser with a stand-in account; no real signed-in save checked yet).
 The straight bar is what is live. The round bar is on branch `round-bar` (worktree `TikiBar-round`), not merged or pushed.

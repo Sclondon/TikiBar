@@ -6,7 +6,7 @@
 # so "to the right" as you face the bar.
 # KEEP THE VIEW CLEAR: the camera goes round between r 2.2 and r 6.1, up to 4.4 m high. Nothing tall may stand there.
 # Empties the game reads (turned to face outward, except wall ones, which face the bar):
-#   drink_00..27   on the counter, 00-05 across the front, then on round to the right
+#   drink_00..55   on the counter: 00-05 across the front and on round to the right; 28-55 the same, the inner row
 #   bottles_0..2   height of each bottle shelf; the empty's x is the radius the bottles stand at
 #   place_totem_0..3, place_jukebox, place_palm_0..7 (wall, between portholes), place_hang_0..7 (under the canopy's
 #   edge), place_ceiling_0..7 (high, over the way round), porthole_0..7, lamp_0..3
@@ -22,7 +22,7 @@ rnd = random.Random(3)
 S.clear_scene()
 TAU = math.tau
 
-DRINKS, DRINK_R, TOP_Z = 28, 1.5, 1.06
+DRINKS, TOP_Z = 28, 1.06
 ROOM_R, WALL_H = 7.5, 4.6
 HOLES, HOLE_R, HOLE_Z = 8, 0.85, 2.35
 
@@ -199,7 +199,8 @@ for k in range(16):
             Matrix.Translation(at(a, 1.765, 0.92)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "Y"),
             segs_R=14, segs_r=6)
 for i in range(DRINKS):
-    mark("drink_%02d" % i, TAU * (i - 2.5) / DRINKS, DRINK_R, TOP_Z)
+    mark("drink_%02d" % i, TAU * (i - 2.5) / DRINKS, 1.57, TOP_Z)
+    mark("drink_%02d" % (i + DRINKS), TAU * (i - 2) / DRINKS, 1.33, TOP_Z)  # a second row in the first one's gaps
 
 # ---- the bottle tower ----
 SHELF_R = 0.78

@@ -1,41 +1,43 @@
 class_name DrinkBook
 extends RefCounted
-## The list of cocktails, kept in user://cocktails.json (IndexedDB on the web, so it stays between visits).
-## A first visit starts from a few classic tiki drinks (Claude's pick), which can be edited or deleted like any other.
+## The list of cocktails, kept on this device (on the web in IndexedDB) and, in the site's page while signed in, on
+## the player's account too (AccountLink carries it). A first visit starts from a few classic tiki drinks (Claude's
+## pick), which can be edited or deleted like any other.
+##
+## Files, all in `dir`: cocktails.json is the list of someone never signed in here; cocktails_<account>.json is this
+## device's copy of an account's list; cocktails_last.json says whose copy to show before the page has answered, or when
+## signed out or offline. A list made signed out goes to the first account that signs in here and to no other.
+##
+## So that two devices never lose each other's work, every drink has the time it was last edited (`edited`, ms; 0 is a
+## starter nobody has touched) and every deleted one leaves behind which edit of it was thrown away (`deleted`), so a
+## copy edited since, on a device that had not heard, is kept. See `merge`.
 
-signal changed
+signal changed  # the drinks are different: draw them again
+signal kept  # the list was changed here and written down: the account wants it
 
-const PATH := "user://cocktails.json"
 const GLASSES := ["tiki_mug", "highball", "rocks", "coupe", "hurricane", "coconut"]
 ## Liquid colours to pick from (sRGB hex).
 const COLOURS := ["#d8892f", "#f0b84a", "#f1dfa6", "#e0e6c0", "#d24a2e", "#a3253a", "#e77fa2", "#3fa7c9", "#6cb84a",
 	"#5a2d17"]
 
-var drinks: Array = []  # of Dictionary: id, name, glass, colour, ingredients [{amount, item}], method, garnish, notes, rating
+var drinks: Array = []  # of Dictionary: id, name, glass, colour, ingredients [{amount, item}], method, garnish, notes, rating, edited
+var deleted := {}  # id -> the `edited` of the copy that was deleted
+var dir := "user://"  # the tests use a folder of their own
+var who := ""  # whose copy this is: an account's id, or "" for somebody never signed in here
 
+var _account_time := 0  # the newest save the account is known to hold: ours must be later, or it is turned away
+
+
+# ---------------------------------------------------------------- this device's copy
 
 func load_or_seed() -> void:
-	if FileAccess.file_exists(PATH):
-		var f := FileAccess.open(PATH, FileAccess.READ)
-		var data = JSON.parse_string(f.get_as_text())
-		if data is Dictionary and data.get("drinks") is Array:
-			drinks = []
-			for d in data["drinks"]:
-				if d is Dictionary:
-					drinks.append(_clean(d))
-			return
-	drinks = seeds()
-	save()
+	var last := _read(dir.path_join("cocktails_last.json"))
+	who = str(last.get("who", ""))
+	_open(_path(who))
 
 
-func save() -> void:
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f == null:
-		push_warning("could not save " + PATH)
-		return
-	f.store_string(JSON.stringify({"version": 1, "drinks": drinks}, "\t"))
-	f.close()
-	changed.emit()
+func save() -> bool:
+	return _write(_path(who), {"version": 2, "drinks": drinks, "deleted": deleted})
 
 
 func find(id: String) -> Dictionary:
@@ -47,26 +49,211 @@ func find(id: String) -> Dictionary:
 
 func put(d: Dictionary) -> void:
 	d = _clean(d)
-	for i in drinks.size():
-		if drinks[i]["id"] == d["id"]:
-			drinks[i] = d
-			save()
-			return
-	drinks.append(d)
-	save()
+	var old := find(d["id"])
+	if not old.is_empty() and _same(old, d):
+		return
+	d["edited"] = _now(maxi(int(old.get("edited", 0)), int(deleted.get(d["id"], 0))))
+	deleted.erase(d["id"])
+	if old.is_empty():
+		drinks.append(d)
+	else:
+		drinks[drinks.find(old)] = d
+	_done()
+
+
+func rate(id: String, stars: int) -> void:
+	var d := find(id).duplicate(true)
+	if d.is_empty():
+		return
+	d["rating"] = stars
+	put(d)
 
 
 func remove(id: String) -> void:
-	for i in drinks.size():
-		if drinks[i]["id"] == id:
-			drinks.remove_at(i)
-			save()
-			return
+	var d := find(id)
+	if d.is_empty():
+		return
+	drinks.erase(d)
+	deleted[id] = int(d["edited"])
+	_done()
 
 
-func reset_to_seeds() -> void:
-	drinks = seeds()
+## Puts the six classics back as they first were; every other drink stays.
+func restore_seeds() -> void:
+	for s in seeds():
+		put(s)
+
+
+## Whether anything here is somebody's own work, not just the untouched starters.
+func touched() -> bool:
+	return not deleted.is_empty() or drinks.any(func(d): return int(d["edited"]) > 0)
+
+
+# ---------------------------------------------------------------- the account
+
+## What the account is sent.
+func to_save() -> Dictionary:
+	_account_time = _now(_account_time)
+	return {"version": 2, "time": _account_time, "drinks": drinks, "deleted": deleted}
+
+
+## Goes over to account `id`'s copy on this device. A list made here before anyone signed in is taken along, once.
+func switch_to(id: String) -> void:
+	if id == "" or id == who:
+		return
+	var guest_path := _path("")
+	var guest := _read(guest_path)
+	who = id
+	_account_time = 0
+	_open(_path(id))
+	if not guest.is_empty() and str(guest.get("claimed_by", "")) == "":
+		var made := DrinkBook.new()
+		made._take(guest, _stamp_of(guest_path))
+		if made.touched():
+			_adopt(merge({"drinks": drinks, "deleted": deleted}, {"drinks": made.drinks, "deleted": made.deleted}))
+			if not save():
+				return  # not written down: the signed-out list keeps its place for next time
+			guest["claimed_by"] = id  # kept, but never shown or merged again
+			_write(guest_path, guest)
 	save()
+	_write(dir.path_join("cocktails_last.json"), {"who": id})
+	changed.emit()
+
+
+## Takes in what the account holds (null: nothing yet). Returns "send" when this device has something it lacks,
+## "same" when it does not, "bad" when it is not a list we know (nothing is touched, and nothing may be sent).
+func take_account(theirs: Variant) -> String:
+	if theirs == null:
+		return "send" if touched() else "same"
+	if not (theirs is Dictionary and theirs.get("drinks") is Array):
+		return "bad"
+	var held := DrinkBook.new()
+	held._take(theirs, 1)
+	_account_time = maxi(_account_time, int(theirs.get("time", 0)))
+	var before := _text(drinks, deleted)
+	_adopt(merge({"drinks": held.drinks, "deleted": held.deleted}, {"drinks": drinks, "deleted": deleted}))
+	var now := _text(drinks, deleted)
+	if now != before:
+		save()
+		changed.emit()
+	return "same" if now == _text(held.drinks, held.deleted) else "send"
+
+
+## The account's list and this device's in one: drink by drink the newest copy wins, a drink only one side has is kept,
+## and a deletion stands for the copy that was deleted and any older one. Starters nobody has touched never add to an account's list.
+static func merge(theirs: Dictionary, ours: Dictionary) -> Dictionary:
+	var gone: Dictionary = theirs["deleted"].duplicate()
+	for id in ours["deleted"]:
+		gone[id] = maxi(int(gone.get(id, 0)), int(ours["deleted"][id]))
+	var out: Array = []
+	var at := {}
+	for d in theirs["drinks"]:
+		at[d["id"]] = out.size()
+		out.append(d)
+	for d in ours["drinks"]:
+		if at.has(d["id"]):
+			if int(d["edited"]) > int(out[at[d["id"]]]["edited"]):
+				out[at[d["id"]]] = d
+		elif int(d["edited"]) > 0:
+			at[d["id"]] = out.size()
+			out.append(d)
+	out = out.filter(func(d): return not gone.has(d["id"]) or int(d["edited"]) > int(gone[d["id"]]))
+	for d in out:
+		gone.erase(d["id"])
+	return {"drinks": out, "deleted": gone}
+
+
+# ---------------------------------------------------------------- pieces
+
+func _done() -> void:
+	save()
+	changed.emit()
+	kept.emit()
+
+
+func _adopt(list: Dictionary) -> void:
+	drinks = list["drinks"].duplicate(true)
+	deleted = list["deleted"].duplicate()
+
+
+func _open(path: String) -> void:
+	var data := _read(path)
+	if data.get("drinks") is Array:
+		_take(data, _stamp_of(path))
+		return
+	if FileAccess.file_exists(path):  # damaged: set aside, not written over
+		DirAccess.copy_absolute(path, path + ".damaged")
+	drinks = seeds()
+	deleted = {}
+	save()
+
+
+## Reads a list in. One from before edits were timed (version 1) is compared with the starters: whatever differs was
+## edited at `stamp`, and a starter that is missing was deleted.
+func _take(data: Dictionary, stamp: int) -> void:
+	drinks = []
+	deleted = {}
+	for d in data["drinks"]:
+		if d is Dictionary:
+			drinks.append(_clean(d))
+	if int(data.get("version", 1)) >= 2:
+		if data.get("deleted") is Dictionary:
+			for id in data["deleted"]:
+				deleted[str(id)] = int(data["deleted"][id])
+		return
+	var starters := {}
+	for s in seeds():
+		starters[s["id"]] = s
+	for d in drinks:
+		d["edited"] = 0 if starters.has(d["id"]) and _same(starters[d["id"]], d) else stamp
+	for id in starters:
+		if find(id).is_empty():
+			deleted[id] = 0
+
+
+func _path(id: String) -> String:
+	return dir.path_join("cocktails.json" if id == "" else "cocktails_%s.json" % id.validate_filename())
+
+
+static func _stamp_of(path: String) -> int:
+	return maxi(1, int(FileAccess.get_modified_time(path)) * 1000)
+
+
+## Now in ms, but always later than `after` (a device's clock may be behind another's).
+static func _now(after: int) -> int:
+	return maxi(int(Time.get_unix_time_from_system() * 1000.0), after + 1)
+
+
+static func _read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
+		return {}
+	return json.data
+
+
+static func _write(path: String, data: Dictionary) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		push_warning("could not save " + path)
+		return false
+	var ok := f.store_string(JSON.stringify(data, "\t"))
+	f.close()
+	return ok
+
+
+static func _text(list: Array, gone: Dictionary) -> String:
+	return JSON.stringify([list, gone], "", true)
+
+
+## The same drink, whenever it was edited.
+static func _same(a: Dictionary, b: Dictionary) -> bool:
+	var x := _clean(a)
+	var y := _clean(b)
+	x["edited"] = 0
+	y["edited"] = 0
+	return _text([x], {}) == _text([y], {})
 
 
 static func new_id() -> String:
@@ -75,7 +262,7 @@ static func new_id() -> String:
 
 static func blank() -> Dictionary:
 	return {"id": new_id(), "name": "", "glass": "rocks", "colour": COLOURS[0],
-		"ingredients": [{"amount": "", "item": ""}], "method": "", "garnish": "", "notes": "", "rating": 0}
+		"ingredients": [{"amount": "", "item": ""}], "method": "", "garnish": "", "notes": "", "rating": 0, "edited": 0}
 
 
 static func _clean(d: Dictionary) -> Dictionary:
@@ -86,6 +273,7 @@ static func _clean(d: Dictionary) -> Dictionary:
 	if not (out["glass"] in GLASSES):
 		out["glass"] = "rocks"
 	out["rating"] = clampi(int(out["rating"]), 0, 5)
+	out["edited"] = maxi(0, int(out["edited"]))
 	var ing: Array = []
 	if out["ingredients"] is Array:
 		for i in out["ingredients"]:
@@ -112,31 +300,31 @@ static func seeds() -> Array:
 			"ingredients": _ing(["2 oz", "Aged Jamaican rum", "3/4 oz", "Lime juice", "1/2 oz", "Orange curaçao",
 				"1/4 oz", "Orgeat", "1/4 oz", "Rich simple syrup"]),
 			"method": "Shake with crushed ice. Pour unstrained into a double old fashioned glass.",
-			"garnish": "Spent lime shell, mint sprig", "notes": "", "rating": 0},
+			"garnish": "Spent lime shell, mint sprig", "notes": "", "rating": 0, "edited": 0},
 		{"id": "seed_zombie", "name": "Zombie", "glass": "highball", "colour": "#c0562a",
 			"ingredients": _ing(["1 1/2 oz", "Gold Puerto Rican rum", "1 1/2 oz", "Aged Jamaican rum",
 				"1 oz", "151 Demerara rum", "3/4 oz", "Lime juice", "1/2 oz", "Don's mix (grapefruit, cinnamon syrup)",
 				"1/2 oz", "Falernum", "1 tsp", "Grenadine", "6 drops", "Pernod", "1 dash", "Angostura bitters"]),
 			"method": "Flash blend with 6 oz crushed ice. Pour into a tall glass and top with ice.",
-			"garnish": "Mint sprig", "notes": "", "rating": 0},
+			"garnish": "Mint sprig", "notes": "", "rating": 0, "edited": 0},
 		{"id": "seed_painkiller", "name": "Painkiller", "glass": "coconut", "colour": "#f1dfa6",
 			"ingredients": _ing(["2 oz", "Navy rum", "4 oz", "Pineapple juice", "1 oz", "Orange juice",
 				"1 oz", "Cream of coconut"]),
 			"method": "Shake with ice. Pour over ice.",
-			"garnish": "Grated nutmeg, pineapple wedge", "notes": "", "rating": 0},
+			"garnish": "Grated nutmeg, pineapple wedge", "notes": "", "rating": 0, "edited": 0},
 		{"id": "seed_jungle_bird", "name": "Jungle Bird", "glass": "rocks", "colour": "#a3253a",
 			"ingredients": _ing(["1 1/2 oz", "Blackstrap rum", "3/4 oz", "Campari", "1 1/2 oz", "Pineapple juice",
 				"1/2 oz", "Lime juice", "1/2 oz", "Demerara syrup"]),
 			"method": "Shake with ice. Strain over fresh ice.",
-			"garnish": "Pineapple wedge", "notes": "", "rating": 0},
+			"garnish": "Pineapple wedge", "notes": "", "rating": 0, "edited": 0},
 		{"id": "seed_navy_grog", "name": "Navy Grog", "glass": "tiki_mug", "colour": "#f0b84a",
 			"ingredients": _ing(["1 oz", "Demerara rum", "1 oz", "Dark Jamaican rum", "1 oz", "White Puerto Rican rum",
 				"3/4 oz", "Lime juice", "3/4 oz", "White grapefruit juice", "1 oz", "Honey mix (1:1)",
 				"3/4 oz", "Soda water"]),
 			"method": "Shake with ice. Strain over an ice cone.",
-			"garnish": "Ice cone, straw", "notes": "", "rating": 0},
+			"garnish": "Ice cone, straw", "notes": "", "rating": 0, "edited": 0},
 		{"id": "seed_daiquiri", "name": "Daiquiri", "glass": "coupe", "colour": "#e0e6c0",
 			"ingredients": _ing(["2 oz", "White rum", "1 oz", "Lime juice", "3/4 oz", "Simple syrup"]),
 			"method": "Shake hard with ice. Double strain into a chilled coupe.",
-			"garnish": "Lime wheel", "notes": "", "rating": 0},
+			"garnish": "Lime wheel", "notes": "", "rating": 0, "edited": 0},
 	]

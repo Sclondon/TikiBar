@@ -2,12 +2,13 @@ extends Node3D
 ## The tiki bar: the round room (BarRoom), the drinks set out round the ring counter from the DrinkBook,
 ## tap a drink for its card. The UI lives in Hud (scripts/ui/hud.gd).
 
-const SHOW_OUT := 0.42  # a chosen drink comes this far out over the counter's edge, and this far up, to be looked at
+const SHOW_R := 1.98  # a chosen drink floats this far from the middle, just over the counter's edge, and this far up
 const SHOW_UP := 0.3
 
 var book := DrinkBook.new()
 var cam: OrbitCam
 var hud: Hud
+var link := AccountLink.new()
 var glass_scale := 1.3  # on top of the models' own (about 1.5x life size)
 var lamp_energy := 1.15
 var env: Environment
@@ -47,6 +48,8 @@ func _ready() -> void:
 	cam.dragged.connect(hud.hide_hint)
 	cam.turned.connect(_on_turned)
 	hud.refresh_add(book.drinks.size() < max_drinks())
+	link.book = book
+	add_child(link)
 
 
 func max_drinks() -> int:
@@ -120,8 +123,11 @@ func _refresh_drinks() -> void:
 		_drink_nodes[d["id"]] = node
 	if hud:
 		hud.refresh_add(book.drinks.size() < max_drinks())
-	if _selected != "" and not _drink_nodes.has(_selected):
-		deselect()
+	if _selected != "" and not hud.card.editing:  # the account may have sent a newer copy, or a deletion
+		if not _drink_nodes.has(_selected):
+			deselect()
+		elif not DrinkBook._same(book.find(_selected), hud.card.drink):
+			hud.card.show_drink(book.find(_selected))
 
 
 func _make_glass(d: Dictionary) -> Node3D:
@@ -165,7 +171,7 @@ func _process(delta: float) -> void:
 
 ## Where the chosen drink floats while its card is open: out over the counter's edge, clear of its neighbours.
 func _show_spot(slot: Vector3) -> Vector3:
-	return slot + Vector3(slot.x, 0, slot.z).normalized() * SHOW_OUT + Vector3(0, SHOW_UP, 0)
+	return Vector3(slot.x, 0, slot.z).normalized() * SHOW_R + Vector3(0, slot.y + SHOW_UP, 0)
 
 
 func _on_turned(by: Vector2) -> void:
@@ -247,11 +253,7 @@ func _on_deleted(id: String) -> void:
 
 
 func _on_rated(id: String, stars: int) -> void:
-	var d := book.find(id)
-	if d.is_empty():
-		return
-	d["rating"] = stars
-	book.save()
+	book.rate(id, stars)
 
 
 func _exit_tree() -> void:

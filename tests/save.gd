@@ -1,0 +1,222 @@
+extends SceneTree
+## The list's saving, on scratch files in tests/save_run_<time>/ (never the real user:// ones), with the test acting as
+## the site's page and account. Prints a line per check and "SAVE n ok, m bad".
+##   godot --headless --path . --audio-driver Dummy -s res://tests/save.gd
+
+const A := "aaaaaaaa-1111"
+const B := "bbbbbbbb-2222"
+
+var root_dir := ""
+var good := 0
+var bad := 0
+var n := 0
+
+
+func _initialize() -> void:
+	root_dir = ProjectSettings.globalize_path("res://tests/save_run_%d/" % Time.get_ticks_usec())
+	root_dir = root_dir.replace("save_run_", "save_run_%d_" % int(Time.get_unix_time_from_system()))
+	_run()
+	print("SAVE %d ok, %d bad" % [good, bad])
+	quit(1 if bad else 0)
+
+
+func check(what: String, ok: bool) -> void:
+	print("  ok   " if ok else "  BAD  ", what)
+	if ok:
+		good += 1
+	else:
+		bad += 1
+
+
+## A device: a folder, a book and its link to the page.
+func device(folder := "") -> AccountLink:
+	n += 1
+	var link := AccountLink.new()
+	link.book = DrinkBook.new()
+	link.book.dir = folder if folder != "" else root_dir.path_join("device_%d/" % n)
+	DirAccess.make_dir_recursive_absolute(link.book.dir)
+	link.book.load_or_seed()
+	link.book.kept.connect(link.send)
+	link.hosted = true
+	return link
+
+
+func reopen(link: AccountLink) -> AccountLink:
+	return device(link.book.dir)
+
+
+## The page's answer, and what the game sent back ({} for nothing), as it reads after a trip through JSON.
+func tell(link: AccountLink, who: String, save: Variant, failed := false) -> Dictionary:
+	link.posted.clear()
+	link.receive(JSON.parse_string(JSON.stringify(
+		{"type": "TIKIBAR_ACCOUNT", "who": who, "save": save, "failed": failed})))
+	return sent(link)
+
+
+func sent(link: AccountLink) -> Dictionary:
+	var saves := link.posted.filter(func(m): return m["type"] == "TIKIBAR_SAVE")
+	return {} if saves.is_empty() else JSON.parse_string(JSON.stringify(saves.back()))
+
+
+func add(link: AccountLink, title: String) -> String:
+	var d := DrinkBook.blank()
+	d["name"] = title
+	link.book.put(d)
+	return d["id"]
+
+
+func names(list: Array) -> Array:
+	return list.map(func(d): return d["name"])
+
+
+func edit(link: AccountLink, id: String, notes: String) -> void:
+	var d := link.book.find(id).duplicate(true)
+	d["notes"] = notes
+	link.book.put(d)
+
+
+func _run() -> void:
+	print("starters")
+	var a := device()
+	check("a first visit has six starters, none counted as edited", a.book.drinks.size() == 6 and not a.book.touched())
+	check("untouched starters are not sent to an empty account", tell(a, A, null).is_empty())
+	a.posted.clear()
+	var mine := add(a, "Mine")
+	var up := sent(a)
+	check("the first change after that sends the whole list, with whose it is and a time",
+		up.get("who") == A and up["save"]["drinks"].size() == 7 and up["save"]["time"] is float and up["save"]["time"] > 1e12)
+	a.book.remove("seed_zombie")
+	edit(a, "seed_mai_tai", "my notes")
+	var account: Dictionary = sent(a)["save"]
+	var b := device()
+	check("another device's untouched starters send nothing", tell(b, A, account).is_empty())
+	check("and it shows the account's list, deleted starter gone",
+		names(b.book.drinks) == names(a.book.drinks) and b.book.find("seed_zombie").is_empty()
+		and b.book.find("seed_mai_tai")["notes"] == "my notes")
+	var b2 := reopen(b)
+	check("opened again with no answer yet, it still shows that list", names(b2.book.drinks) == names(a.book.drinks))
+
+	print("both sides edited")
+	var c := device()
+	var c_only := add(c, "Made signed out")
+	c.book.remove("seed_mai_tai")  # it had only ever seen the untouched starter
+	edit(c, "seed_painkiller", "from c")
+	up = tell(c, A, account)
+	check("a list made signed out is joined to the account's and sent",
+		not up.is_empty() and "Mine" in names(up["save"]["drinks"]) and "Made signed out" in names(up["save"]["drinks"]))
+	check("the account's edited Mai Tai survives a starter deleted elsewhere", c.book.find("seed_mai_tai").get("notes") == "my notes")
+	check("the deleted Zombie does not come back", c.book.find("seed_zombie").is_empty())
+	check("the edited Painkiller goes up", c.book.find("seed_painkiller")["notes"] == "from c")
+	account = up["save"]
+	tell(a, A, account)
+	edit(a, mine, "older")
+	var old_account: Dictionary = sent(a)["save"]
+	tell(c, A, old_account)
+	c.linked = false
+	OS.delay_msec(5)
+	edit(c, mine, "newer")
+	OS.delay_msec(5)
+	up = tell(c, A, old_account)
+	check("the newest copy of a drink wins (here)", up["save"]["drinks"].filter(func(d): return d["id"] == mine)[0]["notes"] == "newer")
+	check("the newest copy of a drink wins (there)", tell(a, A, up["save"]).is_empty() and a.book.find(mine)["notes"] == "newer")
+	account = up["save"]
+
+	print("deletions")
+	a.posted.clear()
+	a.book.remove(c_only)
+	account = sent(a)["save"]
+	check("a drink deleted on one device goes from another that still has it",
+		tell(c, A, account).is_empty() and c.book.find(c_only).is_empty())
+	c = reopen(c)
+	check("and stays gone after opening again", c.book.find(c_only).is_empty() and tell(c, A, account).is_empty())
+	b = reopen(b)
+	tell(b, A, account)
+	var both := add(b, "Two minds")
+	account = sent(b)["save"]
+	tell(a, A, account)
+	a.linked = false
+	a.book.remove(both)
+	OS.delay_msec(5)
+	edit(b, both, "still wanted")
+	account = sent(b)["save"]
+	tell(a, A, account)
+	check("a drink edited on a device that had not heard of the deletion is kept", a.book.find(both).get("notes") == "still wanted")
+
+	print("failed load")
+	var f := device()
+	check("a failed load sends nothing", tell(f, A, null, true).is_empty() and not f.linked)
+	f.posted.clear()
+	var off := add(f, "While offline")
+	check("nor does a change made after it", sent(f).is_empty())
+	f._process(AccountLink.TRY_AGAIN + 1.0)
+	check("it asks again", f.posted.any(func(m): return m["type"] == "TIKIBAR_HELLO"))
+	up = tell(f, A, account)
+	check("once it loads, that change joins the account's list",
+		up["save"]["drinks"].size() == account["drinks"].size() + 1 and not f.book.find(off).is_empty())
+	var g := device()
+	check("a save that is not a list is left alone", tell(g, A, {"time": 5, "residents": []}).is_empty() and not g.linked)
+
+	print("the live version's list (no edit times)")
+	var v := device()
+	var seeds := DrinkBook.seeds()
+	for s in seeds:
+		s.erase("edited")
+	_v1(v.book.dir, seeds)
+	v = reopen(v)
+	check("untouched: counted as untouched, nothing sent", not v.book.touched() and tell(v, A, account).is_empty())
+	v = device()
+	seeds.remove_at(1)
+	seeds[0]["rating"] = 4
+	var extra := DrinkBook.blank()
+	extra.erase("edited")
+	extra["name"] = "Old own"
+	seeds.append(extra)
+	_v1(v.book.dir, seeds)
+	v = reopen(v)
+	up = tell(v, A, null)
+	check("edited: goes up to an empty account whole", names(up["save"]["drinks"]) == names(seeds) and up["save"]["drinks"][0]["rating"] == 4)
+	check("its deleted starter is remembered", up["save"]["deleted"].has("seed_zombie"))
+
+	print("two people, one browser")
+	var s := device()
+	add(s, "Signed out list")
+	tell(s, A, null)
+	check("the first account takes the signed-out list", "Signed out list" in names(s.book.drinks))
+	check("a second account is not sent it, or shown it", tell(s, B, null).is_empty() and not "Signed out list" in names(s.book.drinks))
+	add(s, "B's own")
+	tell(s, A, null)
+	check("nor does the first get the second's", "Signed out list" in names(s.book.drinks) and not "B's own" in names(s.book.drinks))
+	s.posted.clear()
+	tell(s, "", null)
+	add(s, "After signing out")
+	check("signed out, the list stays on screen and nothing is sent", sent(s).is_empty() and "Signed out list" in names(s.book.drinks))
+	s = reopen(s)
+	up = tell(s, A, null)
+	check("and that change goes up at the next sign in", "After signing out" in names(up["save"]["drinks"]))
+
+	print("times and damage")
+	var w := device()
+	add(w, "x")
+	up = tell(w, A, {"version": 2, "time": 9e12, "drinks": [], "deleted": {}})
+	check("a save is always later than the account's, even with a slow clock", up["save"]["time"] > 9e12)
+	var hurt := device()
+	var file := FileAccess.open(hurt.book.dir.path_join("cocktails.json"), FileAccess.WRITE)
+	file.store_string("{\"drinks\": [ oops")
+	file.close()
+	hurt = reopen(hurt)
+	check("a damaged file falls back to the starters and is set aside, not sent",
+		hurt.book.drinks.size() == 6 and tell(hurt, A, account).is_empty()
+		and FileAccess.file_exists(hurt.book.dir.path_join("cocktails.json.damaged")))
+	var odd := device()
+	tell(odd, A, null)
+	add(odd, "Piña \"Colada\" ñ 🍹 </script> \\ 'x'")
+	check("odd characters survive the trip", tell(device(), A, sent(odd)["save"]).is_empty()
+		and reopen(odd).book.drinks.back()["name"] == "Piña \"Colada\" ñ 🍹 </script> \\ 'x'")
+	odd.book.restore_seeds()
+	check("putting the classics back keeps the other drinks", odd.book.drinks.size() == 7)
+
+
+func _v1(folder: String, list: Array) -> void:
+	var file := FileAccess.open(folder.path_join("cocktails.json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify({"version": 1, "drinks": list}, "\t"))
+	file.close()
