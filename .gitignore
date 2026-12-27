@@ -1,6 +1,4 @@
 .godot/
 *.blend1
-build/*
-!build/.gdignore
 tests/shots_*/
 tools/__pycache__/

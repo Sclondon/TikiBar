@@ -8,7 +8,7 @@ Read `README.md` first (controls, layout, commands, tests owed). Placeholder nam
 - It will be **a page on the Scareathon site (not a cart)**, embedded in an iframe, so the web export must work and it
   must read well in a full desktop browser page as well as phone portrait. The orchestrator makes the site page; this
   project does not touch the site repo.
-- Local git repo only: no GitHub remote, nothing pushed.
+- Published 2026-12-26 on their "Push": public repo Sclondon/TikiBar (Pages serves `build/`), site page `/tiki-bar`. Bump `?v=` in the site's `src/pages/TikiBar/page.tsx` with each game push.
 - Stage: layout. They are still shaping it, so no test suites yet (the owed list is in the README).
 
 ## Claude's picks (not the user's: change freely if they say so)

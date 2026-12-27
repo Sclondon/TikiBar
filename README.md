@@ -5,7 +5,7 @@ bar or the back shelves; tap one for its card. Just for him: one list, no scores
 
 Going to be **a page on the Scareathon site (not a cart)**, embedded in an iframe; the site page is not made yet.
 Godot 4.8, GL Compatibility, phone portrait first, and it fills a full desktop browser page as well.
-Local git repo only (no GitHub remote yet).
+Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondon.github.io/TikiBar/build/.
 
 ## Using it
 
@@ -51,7 +51,7 @@ G="/c/Program Files (x86)/Steam/steamapps/common/Godot Engine/godot.windows.opt.
 "$G" --headless --path . --export-release "Web" build/index.html && node tools/patch_web_gl.js build/index.js
 ```
 
-`build/` is not recorded in git yet (it is ~37 MB, mostly the engine): it is made fresh for whatever hosts the page.
+`build/` is recorded in git (~37 MB, mostly the engine), because GitHub Pages serves it to the site page `/tiki-bar`.
 Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the browser memory leak).
 
 ## Tests
