@@ -62,7 +62,7 @@ on the left.
 ## State (2026-12-26)
 
 First pass done: the bar, six classics, card view/edit/add/delete/rate, dev panel, web export checked in a browser.
-Not yet: the owed tests (README), a real phone, the site page.
+Not yet: the owed tests (README), a real phone. The site page is live (site PR #331).
 Portrait overview (orchestrator follow-up, same day): the camera starts close (`phone_width` 1.75 m across, target
 `phone_target`) so the counter, drinks and shelves fill a phone, the bar's ends cropped; one-finger drag there slides
 along the bar (to x ±1.3, past the end drinks at ±1.25) and tilts a little instead of orbiting. Wide screens keep the

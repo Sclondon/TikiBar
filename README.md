@@ -3,7 +3,7 @@
 A small 3D tiki bar where Stewart keeps his favourite cocktails. Each saved cocktail is a drink in its glass on the
 bar or the back shelves; tap one for its card. Just for him: one list, no scores, no sharing.
 
-Going to be **a page on the Scareathon site (not a cart)**, embedded in an iframe; the site page is not made yet.
+Going to be **a page on the Scareathon site (not a cart)**, embedded in an iframe: waysidestation.com/tiki-bar (live since 2026-12-26).
 Godot 4.8, GL Compatibility, phone portrait first, and it fills a full desktop browser page as well.
 Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondon.github.io/TikiBar/build/.
 
