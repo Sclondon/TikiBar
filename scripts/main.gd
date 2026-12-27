@@ -8,6 +8,7 @@ const ROWS := ["row_bar", "row_shelf1", "row_shelf2", "row_shelf3"]
 var book := DrinkBook.new()
 var cam: OrbitCam
 var hud: Hud
+var link := AccountLink.new()
 var glass_scale := 1.3  # on top of the models' own (about 1.5x life size)
 var lamp_energy := 1.15
 var lamps: Array[OmniLight3D] = []
@@ -44,6 +45,8 @@ func _ready() -> void:
 	hud.add_pressed.connect(_on_add)
 	cam.dragged.connect(hud.hide_hint)
 	hud.refresh_add(book.drinks.size() < max_drinks())
+	link.book = book
+	add_child(link)
 
 
 func max_drinks() -> int:
@@ -158,8 +161,11 @@ func _refresh_drinks() -> void:
 		_drink_nodes[d["id"]] = node
 	if hud:
 		hud.refresh_add(book.drinks.size() < max_drinks())
-	if _selected != "" and not _drink_nodes.has(_selected):
-		deselect()
+	if _selected != "" and not hud.card.editing:  # the account may have sent a newer copy, or a deletion
+		if not _drink_nodes.has(_selected):
+			deselect()
+		elif not DrinkBook._same(book.find(_selected), hud.card.drink):
+			hud.card.show_drink(book.find(_selected))
 
 
 func _make_glass(d: Dictionary) -> Node3D:
@@ -262,11 +268,7 @@ func _on_deleted(id: String) -> void:
 
 
 func _on_rated(id: String, stars: int) -> void:
-	var d := book.find(id)
-	if d.is_empty():
-		return
-	d["rating"] = stars
-	book.save()
+	book.rate(id, stars)
 
 
 func _exit_tree() -> void:

@@ -2,3 +2,4 @@
 *.blend1
 tests/shots_*/
 tools/__pycache__/
+tests/save_run_*/

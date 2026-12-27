@@ -45,10 +45,10 @@ func _ready() -> void:
 			main.glass_scale = x
 			main._refresh_drinks())
 	var reset := Button.new()
-	reset.text = "Put back the six classics (replaces every drink)"
-	reset.tooltip_text = "Throws away the saved list and starts again from Mai Tai, Zombie, Painkiller, Jungle Bird, " \
-		+ "Navy Grog and Daiquiri. Cannot be undone."
-	reset.pressed.connect(func(): main.book.reset_to_seeds())
+	reset.text = "Put back the six classics"
+	reset.tooltip_text = "Mai Tai, Zombie, Painkiller, Jungle Bird, Navy Grog and Daiquiri go back to how they first were " \
+		+ "(changes to those six are lost). Every other drink stays."
+	reset.pressed.connect(func(): main.book.restore_seeds())
 	v.add_child(reset)
 
 
