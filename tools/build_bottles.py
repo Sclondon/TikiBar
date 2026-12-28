@@ -12,7 +12,7 @@ from bottle_kinds import KINDS, COLS, ROWS
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 S.clear_scene()
-SEGS = 20
+SEGS = 16  # a multiple of 8, so square bottles keep their corners
 
 
 def smooth(t):
@@ -27,11 +27,11 @@ for n, kd in enumerate(KINDS):
     z_cap = h * (1 - ch)
     prof = [(0, 0), (r * 0.9, 0), (r, 0.006)]
     if kd["waist"]:
-        for i in range(1, 6):
-            prof.append((r, z_sh * i / 6))
+        for i in range(1, 5):
+            prof.append((r, z_sh * i / 5))
     prof.append((r, z_sh))
-    for i in range(1, 6):
-        t = i / 5
+    for i in range(1, 5):
+        t = i / 4
         prof.append((r + (nr - r) * smooth(t), z_sh + (z_nk - z_sh) * t))
     prof += [(nr, z_cap), (cr, z_cap + 0.0005), (cr, h - 0.002), (cr * 0.88, h), (0, h)]
 

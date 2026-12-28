@@ -6,7 +6,7 @@ extends RefCounted
 
 const PICTURED := {  # name: roughness
 	"bamboo": 0.55, "thatch": 0.95, "planks": 0.8, "weave": 0.9, "carved": 0.75, "koa": 0.35, "glaze": 0.25,
-	"coconut": 0.9, "rope": 0.95, "tapa": 0.9, "brass": 0.32}
+	"coconut": 0.9, "rope": 0.95, "tapa": 0.9, "wicker": 0.85, "fabric": 0.95, "bits": 0.38, "leaves": 0.85, "brass": 0.32}
 
 static var _made := {}
 
@@ -19,6 +19,8 @@ static func named(id: String) -> StandardMaterial3D:
 	if PICTURED.has(id):
 		m.albedo_texture = load("res://textures/%s.png" % id)
 		m.roughness = PICTURED[id]
+		if id == "leaves":  # single skins: both sides are drawn
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if id == "brass":  # a shine on painted metal: true metal goes black here with nothing to reflect
 			m.metallic_specular = 0.9
 			m.rim_enabled = true
@@ -50,12 +52,18 @@ static func named(id: String) -> StandardMaterial3D:
 				m.roughness = 0.1
 			"glow_panel":
 				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				m.albedo_color = Color("d98a3c")
-			"leaf_block":
-				m.albedo_color = Color("3f7a2c")
-			"fabric":
-				m.albedo_texture = load("res://textures/tapa.png")
-				m.albedo_color = Color(1.0, 0.62, 0.45)
+				m.albedo_texture = load("res://textures/glow.png")
+				m.albedo_color = Color(0.86, 0.7, 0.5)
+			"bits_glow":  # lanterns, puffer lamps, the fridges' insides
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.albedo_texture = load("res://textures/bits.png")
+				m.albedo_color = Color(0.92, 0.76, 0.56)
+			"pool":  # lamp light lying on a floor or table: added to what is under it
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+				m.albedo_texture = load("res://textures/pool.png")
+				m.albedo_color = Color(1, 1, 1, 0.38)
 			"neon":
 				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 				m.albedo_color = Color("ff7a45")

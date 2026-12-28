@@ -31,7 +31,7 @@ func _run():
 	m.deselect(); m.hud.visible = false
 	var c := Camera3D.new(); root.add_child(c); c.far = 80; c.make_current()
 	for v in [["above", Vector3(0, 12, 8.5), Vector3(0, 0, 0.3), 46, 10.3], ["plan", Vector3(0, 17, 0.01), Vector3.ZERO, 62, 13.9], ["behind", Vector3(0.3, 1.9, 1.25), Vector3(-0.9, 0.95, -2.6), 75],
-			["behind2", Vector3(-1.5, 1.75, 0.3), Vector3(1.2, 0.9, 2.6), 75], ["booth", Vector3(0, 1.7, -3.9), Vector3(1.6, 1.4, -9), 70], ["flap", Vector3(1.6, 2.3, -5.6), Vector3(0, 0.8, -2.5), 55]]:
+			["behind2", Vector3(-1.5, 1.75, 0.3), Vector3(1.2, 0.9, 2.6), 75], ["booth", Vector3(0.6, 2.1, -4.2), Vector3(2.2, 1.0, -9), 75], ["seating", Vector3(-4.6, 4.4, -2.5), Vector3(1.0, 0.6, -8.6), 62], ["flap", Vector3(1.6, 2.3, -5.6), Vector3(0, 0.8, -2.5), 55]]:
 		c.position = v[1]; c.fov = v[3]
 		c.look_at(v[2], Vector3.UP if v[0] != "plan" else Vector3.FORWARD)
 		c.near = v[4] if v.size() > 4 else 0.05  # from above: cut the roof and the canopy away

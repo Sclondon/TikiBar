@@ -13,18 +13,22 @@ var drink_places: Array[Vector3] = []
 var lamps: Array[OmniLight3D] = []  # the lantern lights and the light over the tower; main.gd flickers them
 
 var _model: Node3D
+var _barware: Node3D
 
 
 func _init() -> void:
 	_model = (load("res://models/tiki_room.glb") as PackedScene).instantiate()
 	add_child(_model)
 	Looks.dress(_model)
-	_cast_only(_model, "carved")  # the counter's body shades the floor; the shelves and thatch would shade the drinks
+	_cast_only(_model, "carved koa")  # the counter shades the floor (or drinks' shadows would fall through it)
 	for p in places("drink_"):
 		drink_places.append(p.origin)
 	outside = OutsideView.new()
 	outside.scene = load("res://scenes/outside/dusk_sea.tscn")
 	add_child(outside)
+	_fixed("canopy")
+	_barware = _fixed("barware")
+	_furnish()
 	_blockout()
 	_jukebox()
 	_bottles()
@@ -44,13 +48,63 @@ func places(prefix: String) -> Array[Transform3D]:
 	return out
 
 
-## SIMPLE SHAPES while the layout is being settled: everything in blockout.glb, each at its places.
+## Every loose thing and where it goes, melted into one mesh a material for each quarter of the room, so what is
+## behind the camera is not drawn. Models: decor.glb (tools/build_decor.py). Places come from tiki_room.glb.
+func _furnish() -> void:
+	var lib := (load("res://models/decor.glb") as PackedScene).instantiate() as Node3D
+	var quarters := [[], [], [], []]
+	var put := func(id: String, angle: float, r: float, y: float, turn: float, size: float) -> void:
+		# turn 0 faces the middle of the room; the booth is built round the middle, so it is only turned
+		var at := Vector3(sin(angle) * r, y, cos(angle) * r)
+		var b := Basis(Vector3.UP, angle + turn + (0.0 if r == 0.0 else PI)).scaled(Vector3.ONE * size)
+		var q := int(floor(fposmod(angle, TAU) / (TAU / 4)))
+		(quarters[q] as Array).append([lib.find_child("decor_" + id, true, false), Transform3D(b, at)])
+	const FLOATS := ["float_blue", "float_red", "float_green", "float_amber"]
+	for k in 8:
+		var slot := PI + k * TAU / 8  # a totem stands here, on the wall
+		var hole := slot + TAU / 16  # and a porthole, with its booth, here
+		var s := 1.0 if k % 2 else -1.0  # which side of the totem the palm stands (as place_palm_ in the room)
+		put.call("booth", hole, 0.0, 0.0, 0.0, 1.0)
+		put.call("pool", hole, 8.2, 0.762, 0.0, 0.42)
+		# in the planter between two bays, beside the totem: a palm one side, a lantern, a smaller palm or a drum the other
+		put.call("palm_a", slot + s * 0.118, 8.95, 0.4, 0.0, 1.0)
+		put.call(["floor_lantern", "palm_b", "floor_lantern", "drum"][k % 4], slot - s * 0.112, 8.8, 0.45, 0.6, 1.0 if k % 4 != 1 else 0.85)
+		put.call("panel", slot - s * 0.16, 9.67, 2.6, 0.0, 1.0)
+		put.call("net", slot + s * 0.16, 9.6, 4.1, 0.0, 0.72)
+		put.call("barrel", slot + s * 0.15, 8.2, 5.4, 0.0, 1.0)
+		put.call(FLOATS[k % 4], slot - s * 0.13, 8.1, 5.4, 0.0, 1.15)
+		put.call(FLOATS[(k + 1) % 4], slot - s * 0.185, 8.5, 5.3, 0.0, 1.0)
+		for c in [[-1.5, 1.95, "shell_cream", 0.25], [1.5, 2.05, "shell_pink", -0.2], [1.38, 3.55, "shell_cream", 0.1]]:
+			put.call(c[2], hole + c[0] / 9.65, 9.66, c[1], 0.0, 1.0)
+		# the floor between: mats in front of the booths, lamp light between them
+		put.call("mat" if k % 2 else "mat_round", hole, 6.2, 0.0, 0.0, 1.0)
+		put.call("pool", slot, 5.6, 0.028, 0.0, 2.3)
+		put.call("pool", hole, 6.9, 0.03, 0.0, 1.5)
+		put.call("puffer" if k % 2 else "globe", slot + TAU / 16, 2.1, 4.0 if k % 2 else 3.92, PI, 0.8)
+	for p in places("place_stool_"):
+		put.call("stool", atan2(p.origin.x, p.origin.z), 3.4, 0.0, 0.0, 1.0)
+	for q in 4:
+		var m := Looks.melt(quarters[q])
+		m.name = "decor_%d" % q
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+	lib.free()
+
+
+## A model built round the room's middle, as it is.
+func _fixed(model: String) -> Node3D:
+	var n := (load("res://models/%s.glb" % model) as PackedScene).instantiate() as Node3D
+	n.name = model
+	add_child(n)
+	Looks.dress(n)
+	_cast_only(n, "none")
+	return n
+
+
+## STAND-IN posts where the totems will go, until models/totem.glb is the finished one.
 func _blockout() -> void:
 	var lib := (load("res://models/blockout.glb") as PackedScene).instantiate() as Node3D
-	for pair in [["booth", "place_booth_"], ["totem", "place_totem_"], ["palm", "place_palm_"], ["side", "place_side_"],
-			["stool", "place_stool_"]]:
-		_stand(lib.find_child("block_" + pair[0], true, false) as Node3D, places(pair[1]), pair[0])
-	_stand(lib.find_child("block_fittings", true, false) as Node3D, [Transform3D.IDENTITY], "fittings")
+	_stand(lib.find_child("block_totem", true, false) as Node3D, places("place_totem_"), "totem")
 	lib.free()
 
 
@@ -85,7 +139,7 @@ func _cast_only(root: Node, look: String) -> void:
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var mat := mi.mesh.surface_get_material(0)
-		if look == "" or mat == null or mat.resource_name != look:
+		if look == "" or mat == null or not (mat.resource_name in look.split(" ")):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -116,6 +170,12 @@ func _bottles() -> void:
 				var b := Basis(Vector3.UP, a + rng.randf_range(-0.25, 0.25)).scaled(Vector3.ONE * BOTTLE_SCALE)
 				var kind := kinds[deck.pop_back()] as MeshInstance3D
 				items.append([kind, Transform3D(b, Vector3(sin(a) * r, shelf.origin.y, cos(a) * r))])
+	for n in 4:  # the bartender's speed rails
+		var rail := _barware.find_child("rail_%d" % n, true, false) as Node3D
+		for i in 6:
+			var kind := kinds[(n * 6 + i * 5) % kinds.size()] as MeshInstance3D
+			var b := Basis(Vector3.UP, rng.randf_range(-0.3, 0.3))
+			items.append([kind, rail.transform * Transform3D(b, Vector3((i - 2.5) * 0.105, 0, 0))])
 	var m := Looks.melt(items)
 	m.name = "bottles"
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -137,11 +197,11 @@ func _lights() -> void:
 	room.omni_attenuation = 0.8
 	room.position = Vector3(0, 5.6, 0)
 	add_child(room)
-	var cool := DirectionalLight3D.new()  # a faint evening teal against all the lamp amber
-	cool.light_color = Color("5fb3c8")
-	cool.light_energy = 0.07
-	cool.rotation_degrees = Vector3(-35, 40, 0)
-	add_child(cool)
+	var high := DirectionalLight3D.new()  # straight down, as from the roof's lanterns: the thatch's outer side, palms, seating
+	high.light_color = Color("ffb878")
+	high.light_energy = 0.32
+	high.rotation_degrees = Vector3(-90, 0, 0)
+	add_child(high)
 
 
 func _lamp(at: Vector3, tint: Color, reach: float, share: float) -> OmniLight3D:

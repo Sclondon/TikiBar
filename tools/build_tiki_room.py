@@ -1,5 +1,5 @@
 # The room: floor, walls and portholes, the roof, the working bar island (ring counter with a lift-up flap, walkway,
-# back bar with the bottle shelves) and the canopy. Sizes are in room_shapes.py, "the plan".
+# back bar with the bottle shelves). The canopy, the barware and the loose things have scripts of their own. Sizes are in room_shapes.py, "the plan".
 #   blender -b --factory-startup --python tools/build_tiki_room.py
 # Saves tools/tiki_room.blend, exports models/tiki_room.glb (joined, one mesh a material, no pictures inside).
 # Empties the game reads: drink_00..55, bottles_0..2 (x = the radius bottles stand at), place_jukebox, porthole_0..7,
@@ -60,14 +60,14 @@ for k in range(HOLES):
         t = TAU * (j + 0.5) / 16
         c = at(mid, ROOM_R - 0.165, HOLE_Z) + Matrix.Rotation(mid, 3, "Z") @ Vector(
             ((R + 0.135) * math.cos(t), 0, (R + 0.135) * math.sin(t)))
-        S.ellipsoid("porthole_bolt_%d_%02d" % (k, j), c, (0.04, 0.04, 0.04), "brass", segs=8, rings=5)
+        S.ellipsoid("porthole_bolt_%d_%02d" % (k, j), c, (0.04, 0.04, 0.04), "brass", segs=6, rings=4)
     mark("porthole_%d" % k, mid, ROOM_R, HOLE_Z, inward=True)
     e = S.empty("place_booth_%d" % k, (0, 0, 0))
     e.rotation_euler = (0, 0, mid)
     # between two booths: a heavy post, the totem in front of it, a palm one side and room for something the other
     S.lathe("wall_post_%d" % k, [(0, 0), (0.17, 0), (0.17, WALL_H), (0, WALL_H)], "carved", segs=12, u_repeat=2,
             matrix=Matrix.Translation(at(a0, ROOM_R - 0.08, 0)))
-    mark("place_totem_%d" % k, a0, 8.62, 0.0, inward=True)
+    mark("place_totem_%d" % k, a0, NOOK_R, NOOK_Z, inward=True)
     s = 1 if k % 2 else -1
     mark("place_palm_%d" % k, a0 + s * 0.128, 8.5, 0.0, inward=True)
     mark("place_side_%d" % k, a0 - s * 0.128, 8.55, 0.0, inward=True)
@@ -83,11 +83,11 @@ for k in range(M):
         j = (i + 1) % N
         f = bm.faces.new((rows[k][i], rows[k][j], rows[k + 1][j], rows[k + 1][i]))
         for l, (uu, kk) in zip(f.loops, ((i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1))):
-            l[uv].uv = (uu / N * 36, kk * 1.7)
+            l[uv].uv = (uu / N * 30, kk * 1.0)
         f.normal_update()
         if f.normal.z > 0:
             f.normal_flip()
-S._new_obj("roof_matting", bm, "weave", smooth=True)
+S._new_obj("roof_matting", bm, "wicker", smooth=True)
 
 
 def roof_z(r):
@@ -120,7 +120,17 @@ for r in (2.5, 2.83):
 n = 150
 for i in range(n):
     a = G0 + 0.03 + (G1 - G0 - 0.06) * i / (n - 1)
-    S.bamboo("bar_pole_%03d" % i, at(a, 2.8, 0.01), at(a, 2.8, BAR_Z - 0.075), 0.056, segs=6, phase=rnd.random())
+    half_pole("bar_pole_%03d" % i, a, 2.78, 0.01, BAR_Z - 0.075, 0.06, rnd.random() * 0.35)
+for k in range(16):  # heavier posts with rope lashed across the front between them
+    a = G0 + 0.2 + (G1 - G0 - 0.4) * k / 15
+    S.bamboo("bar_post_%02d" % k, at(a, 2.83, 0.0), at(a, 2.83, BAR_Z - 0.07), 0.068, segs=8, phase=rnd.random())
+    for z in (0.36, 0.8):
+        S.torus("bar_lash_%02d" % k, 0.075, 0.018, "rope", Matrix.Translation(at(a, 2.83, z)), segs_R=10, segs_r=4)
+for z in (0.36, 0.8):
+    for s in (-1, 1):  # two ropes crossing over and over
+        n = 130
+        tube("bar_rope", "rope", [at(G0 + 0.05 + (G1 - G0 - 0.1) * i / n, 2.855, z + s * 0.022 * math.cos(i * math.pi / 2)) for i in range(n + 1)], 0.013,
+             sides=3, v_rep=160)
 sweep("bar_rail", "bamboo", [(2.88 + 0.035 * math.cos(t * TAU / 6), 0.97 + 0.035 * math.sin(t * TAU / 6)) for t in range(6)],
       G0, G1, seg=0.1, tile=0.35)
 sweep("foot_rail", "brass", [(3.08 + 0.03 * math.cos(t * TAU / 6), 0.22 + 0.03 * math.sin(t * TAU / 6)) for t in range(6)],
@@ -150,8 +160,12 @@ for k in range(12):  # cupboard doors
     block("backbar_door_%02d" % k, "koa", BACKBAR_R - 0.06, BACKBAR_R - 0.03, 0.16, 0.82, a - 0.235, a + 0.235, tile=0.7)
     S.ellipsoid("backbar_knob_%02d" % k, at(a + (0.19 if k % 2 else -0.19), BACKBAR_R - 0.02, 0.55), (0.02, 0.02, 0.02),
                 "brass", segs=8, rings=5)
-crisp(S.lathe("tower_glow", [(0, BACKBAR_Z - 0.01), (0.5, BACKBAR_Z - 0.01), (0.5, LID - 0.02), (0, LID - 0.02)], "glow_panel", segs=48, u_repeat=8,
-              v_scale=1 / 0.42))
+tower = S.lathe("tower_glow", [(0, BACKBAR_Z - 0.01), (0.5, BACKBAR_Z - 0.01), (0.5, LID - 0.02), (0, LID - 0.02)], "glow_panel", segs=48, u_repeat=3)
+for p in tower.data.polygons:  # one picture to a shelf, darkest just under each
+    for li in p.loop_indices:
+        z = tower.data.vertices[tower.data.loops[li].vertex_index].co.z
+        tower.data.uv_layers.active.data[li].uv[1] = (z - SHELVES[0]) / (SHELVES[1] - SHELVES[0])
+crisp(tower)
 for k, z in enumerate(SHELVES + (LID,)):
     e = 0.045 if k < 3 else 0.07
     crisp(S.lathe("shelf_%d" % k, [(0, z - e), (SHELF_R - 0.01, z - e), (SHELF_R, z - e + 0.01), (SHELF_R, z - 0.01),
@@ -161,30 +175,6 @@ for k, z in enumerate(SHELVES):
     S.empty("bottles_%d" % k, (0.66, 0, z))
 S.empty("place_jukebox", (0, 0, LID))
 
-# ---- the canopy, on four slim posts at the shelves' rim ----
-BEAM_R, BEAM_Z = EDGE_R - 0.25, EDGE_Z + 0.06
-
-
-def canopy_z(r):
-    return EDGE_Z + (TOP_CZ - EDGE_Z) * (EDGE_R - r) / (EDGE_R - TOP_R)
-
-
-hoop("canopy_beam", "bamboo", BEAM_R, 0.05, BEAM_Z, segs=64, repeat=26)
-for k in range(16):
-    a = TAU * k / 16
-    S.bamboo("canopy_rafter_%02d" % k, at(a, EDGE_R - 0.05, canopy_z(EDGE_R - 0.05) - 0.02),
-             at(a, 0.12, canopy_z(0.12) - 0.06), 0.032, segs=6, phase=rnd.random())
-for k in range(4):
-    a = TAU * (k + 0.5) / 4
-    S.bamboo("canopy_post_%d" % k, at(a, SHELF_R + 0.035, BACKBAR_Z), at(a, SHELF_R + 0.035, canopy_z(SHELF_R) - 0.02), 0.035,
-             segs=8)
-    for s in (-1, 1):
-        S.bamboo("canopy_arm_%d_%d" % (k, s > 0), at(a, SHELF_R + 0.035, 3.25), at(a + s * 0.25, BEAM_R, BEAM_Z), 0.032, segs=6)
-# SIMPLE SHAPE for now: three plain skirts; the shaggy thatch follows
-for k, (r0, r1, up) in enumerate([(0.05, 1.3, 0.12), (0.95, 2.1, 0.06), (1.75, EDGE_R, 0.0)]):
-    z0, z1 = canopy_z(r0) + up, canopy_z(r1) + up
-    sweep("thatch_skirt_%d" % k, "thatch", [(r0, z0), (r1, z1), (r1 + 0.05, z1 - 0.22), (r1 + 0.09, z1 - 0.2), (r1 + 0.06, z1 + 0.1),
-                                          (r0, z0 + 0.1)], seg=TAU / 48, tile=0.7)
 for k in range(4):
     mark("lamp_%d" % k, TAU * k / 4, 5.0, 4.3)
 

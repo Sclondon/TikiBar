@@ -16,10 +16,16 @@ DRINK_R, DRINKS = 2.73, 56
 FLAP = 0.3                             # radians: 0.8 m of lift-up counter, at the back
 STOOL_R = 3.4
 CLEAR_IN, CLEAR_OUT = 3.7, 7.4         # the camera's way round: nothing above 0.8 m between these
-ROOM_R, WALL_H, APEX = 9.2, 5.0, 7.2
+ROOM_R, WALL_H, APEX = 9.7, 5.0, 7.3
 HOLES, HOLE_R, HOLE_Z = 8, 1.05, 2.72
-BOOTH_HALF = 0.19                      # radians either side of a booth's middle: 3.4 m wide
-EDGE_R, EDGE_Z, TOP_R, TOP_CZ = 2.75, 3.62, 0.1, 5.35   # canopy
+BAY = TAU / HOLES                       # one bay of the seating, middle of one totem to the next
+TABLE_R = 8.2                          # its table, 0.45 in radius
+NOOK_R, NOOK_Z = 8.88, 0.45            # the totem stands on the planter's soil between two bays
+EDGE_R, EDGE_Z, TOP_R, TOP_CZ = 2.55, 3.78, 0.1, 5.3   # canopy
+
+# Half of a bay's back line, from its middle to the totem: (metres along at r 8.8, distance from the middle of the room).
+# The other half mirrors it, so bays run into each other in one smooth wave.
+BAY_LINE = [(0, 9.5), (0.85, 9.46), (1.5, 9.22), (1.9, 8.75), (2.05, 8.36), (2.35, 8.09), (2.85, 7.99), (3.4558, 7.97)]
 
 
 def at(a, r, z):
@@ -168,3 +174,110 @@ def drink_angle(i):
     step = (TAU - FLAP) / DRINKS
     t = (i - 2.5) * step
     return t + FLAP if t > math.pi - FLAP / 2 - 0.02 else t
+
+
+def canopy_z(r):
+    return EDGE_Z + (TOP_CZ - EDGE_Z) * (EDGE_R - r) / (EDGE_R - TOP_R)
+
+
+def tube(name, material, pts, radii, sides=6, u_rep=1.0, v_rep=4.0, closed=False):
+    """A pipe along any run of points, capped at both ends (or joined into a loop)."""
+    pts = [Vector(p) for p in pts]
+    n = len(pts)
+    if not hasattr(radii, "__len__"):
+        radii = [radii] * n
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+    side = None
+    rings = []
+    for i, p in enumerate(pts):
+        d = (pts[(i + 1) % n] - pts[i - 1]) if closed else (pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)])
+        d.normalize()
+        if side is None:
+            side = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))).normalized()
+        side = (side - d * side.dot(d)).normalized()
+        up = d.cross(side)
+        rings.append([bm.verts.new(p + (side * math.cos(TAU * k / sides) + up * math.sin(TAU * k / sides)) * radii[i])
+                      for k in range(sides)])
+    for i in range(n if closed else n - 1):
+        a, b = rings[i], rings[(i + 1) % n]
+        for k in range(sides):
+            m = (k + 1) % sides
+            f = bm.faces.new((a[k], a[m], b[m], b[k]))
+            for l, t in zip(f.loops, ((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1))):
+                l[uv].uv = (t[0] / sides * u_rep, t[1] / (n - 1) * v_rep)
+    if not closed:
+        for ring, t in ((rings[0], 0), (rings[-1], v_rep)):
+            f = bm.faces.new(ring)
+            for l in f.loops:
+                l[uv].uv = (0.5, t)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if not closed and bm.calc_volume(signed=True) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    elif closed:
+        bm.faces.ensure_lookup_table()
+        if bm.calc_volume(signed=True) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    return S._new_obj(name, bm, material, smooth=True)
+
+
+class Blades:
+    """Many thin leaves in one mesh, one strip of leaves.png each (both sides are drawn, so one skin is enough)."""
+
+    def __init__(self):
+        self.bm = bmesh.new()
+        self.uv = self.bm.loops.layers.uv.verify()
+
+    def add(self, pts, widths, across, strip, v0=0.0, v1=1.0):
+        """pts from root to tip; the last one is a point. across = the way its width lies; strip 0-9 straw, 10-15 green."""
+        rows = []
+        n = len(pts) - 1
+        for i, p in enumerate(pts):
+            t = v0 + (v1 - v0) * i / n
+            if i == n:
+                rows.append(((self.bm.verts.new(p), 0.5, t),))
+            else:
+                w = across * widths[i] / 2
+                rows.append(((self.bm.verts.new(p - w), 0.1, t), (self.bm.verts.new(p + w), 0.9, t)))
+        for i in range(n):
+            a, b = rows[i], rows[i + 1]
+            c = (a[0], a[1], b[1], b[0]) if len(b) == 2 else (a[0], a[1], b[0])
+            f = self.bm.faces.new([q[0] for q in c])
+            for l, q in zip(f.loops, c):
+                l[self.uv].uv = ((strip + q[1]) / 16, 0.01 + 0.98 * q[2])
+
+    def make(self, name):
+        return S._new_obj(name, self.bm, "leaves", smooth=True)
+
+
+_made = set()
+
+
+def gather(name):
+    """Everything made since the last call goes under one empty called `name`."""
+    e = S.empty(name, (0, 0, 0))
+    for o in list(bpy.data.objects):
+        if o.type == "MESH" and o.name not in _made:
+            o.parent = e
+            _made.add(o.name)
+    return e
+
+
+def half_pole(name, a, r, z0, z1, rad, first, node=0.35):
+    """The outward half of an upright bamboo pole , for a row nobody sees the back of."""
+    zs = [(z0, 1.0), (z1, 1.0)]  # straight: the joints are painted (a bulge this small only reads as roof tiles)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+    ts = [-1.75, -0.8, 0.0, 0.8, 1.75]
+    rows = [[bm.verts.new(at(a, r, z) + Matrix.Rotation(a, 3, "Z") @ Vector((math.sin(t) * rad * k, -math.cos(t) * rad * k, 0)))
+             for t in ts] for z, k in zs]
+    for i in range(len(rows) - 1):
+        for j in range(4):
+            f = bm.faces.new((rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]))
+            for l, (jj, ii) in zip(f.loops, ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1))):
+                l[uv].uv = (jj / 8 + a, (zs[ii][0] - z0 - first) / node)
+            f.normal_update()
+            c = f.calc_center_median() - at(a, r, 0)
+            if f.normal.dot(Vector((c.x, c.y, 0))) < 0:
+                f.normal_flip()
+    return S._new_obj(name, bm, "bamboo", smooth=True)
