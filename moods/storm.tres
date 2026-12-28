@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="RoomMood" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/room_mood.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "storm"
+icon = "storm"
+lamps = 1.0
+lamp_colour = Color(1, 0.68, 0.4, 1)
+roof = 0.34
+roof_colour = Color(0.55, 0.5, 0.62, 1)
+high = 0.12
+high_colour = Color(0.42, 0.56, 0.72, 1)
+ambient = 0.6
+ambient_colour = Color(0.15, 0.21, 0.3, 1)
+exposure = 0.95
+lanterns = Color(1, 0.8, 0.56, 1)
+shelf = Color(0.72, 0.54, 0.35, 1)
+pools = 0.5
+outside = "res://scenes/outside/stormy_night.tscn"
+daylight = Color(0.36, 0.52, 0.66, 0.3)
+veil = Color(0.13, 0.2, 0.26, 1)
+hologram = "res://models/holo_octopus.glb"
+hologram_size = 0.95
+glow = Color(0.42, 0.3, 1, 1)
+glow_edge = Color(0.82, 0.8, 1, 1)
+music = "res://sounds/storm.ogg"

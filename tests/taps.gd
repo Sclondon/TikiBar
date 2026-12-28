@@ -70,6 +70,7 @@ func _reset() -> void:
 
 func _run() -> void:
 	main = (load("res://main.tscn") as PackedScene).instantiate()
+	main.moods.keep_in = ""  # never the user's own choice
 	root.add_child(main)
 	await create_timer(1.0).timeout
 	main.book.changed.disconnect(main._refresh_drinks)

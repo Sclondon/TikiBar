@@ -97,6 +97,38 @@ static func draw_icon(ci: CanvasItem, name: String, rect: Rect2, c: Color, line 
 			var r0: Vector2 = at.call(0.5, 0.62) + Vector2(cos(PI * 1.88), sin(PI * 1.88)) * s * 0.36
 			ci.draw_colored_polygon(PackedVector2Array([l0 + Vector2(-0.09, 0.0) * s, l0 + Vector2(0.07, -0.06) * s, l0 + Vector2(0.05, 0.1) * s]), c)
 			ci.draw_colored_polygon(PackedVector2Array([r0 + Vector2(0.09, 0.0) * s, r0 + Vector2(-0.07, -0.06) * s, r0 + Vector2(-0.05, 0.1) * s]), c)
+		"sunset":  # half a sun on the water
+			var half := PackedVector2Array()
+			for i in 17:
+				half.append(at.call(0.5 - cos(PI * i / 16) * 0.21, 0.58 - sin(PI * i / 16) * 0.21))
+			ci.draw_colored_polygon(half, c)
+			var mid: Vector2 = at.call(0.5, 0.58)
+			for i in 5:
+				var way := Vector2(-cos(PI * (i + 0.5) / 5), -sin(PI * (i + 0.5) / 5)) * s
+				ci.draw_line(mid + way * 0.3, mid + way * 0.43, c, w * 0.8, true)
+			_wave(ci, r, 0.7, 0.42, c, w * 0.8)
+			_wave(ci, r, 0.85, 0.28, c, w * 0.8)
+		"storm":  # a cloud and a bolt
+			ci.draw_colored_polygon(P.call(_blob([[0.33, 0.4, 0.17], [0.52, 0.3, 0.21], [0.71, 0.41, 0.15]], 0.56)), c)
+			ci.draw_colored_polygon(P.call([Vector2(0.54, 0.62), Vector2(0.38, 0.82), Vector2(0.49, 0.82), Vector2(0.43, 0.98),
+				Vector2(0.65, 0.76), Vector2(0.54, 0.76), Vector2(0.63, 0.62)]), c)
+		"reef":  # a fish over a wave
+			var fish := PackedVector2Array()
+			for i in 24:
+				fish.append(at.call(0.43 + cos(TAU * i / 24) * 0.29, 0.4 + sin(TAU * i / 24) * 0.19))
+			ci.draw_colored_polygon(fish, c)
+			ci.draw_colored_polygon(P.call([Vector2(0.66, 0.4), Vector2(0.92, 0.2), Vector2(0.86, 0.4), Vector2(0.92, 0.6)]), c)
+			ci.draw_circle(at.call(0.3, 0.36), s * 0.04, Color(TikiStyle.KOA, c.a))
+			_wave(ci, r, 0.8, 0.42, c, w * 0.8)
+		"sound", "sound_off":
+			ci.draw_colored_polygon(P.call([Vector2(0.1, 0.38), Vector2(0.27, 0.38), Vector2(0.5, 0.18), Vector2(0.5, 0.82),
+				Vector2(0.27, 0.62), Vector2(0.1, 0.62)]), c)
+			if name == "sound":
+				ci.draw_arc(at.call(0.5, 0.5), s * 0.2, -PI * 0.28, PI * 0.28, 12, c, w * 0.9, true)
+				ci.draw_arc(at.call(0.5, 0.5), s * 0.37, -PI * 0.28, PI * 0.28, 16, c, w * 0.9, true)
+			else:
+				ci.draw_line(at.call(0.64, 0.38), at.call(0.88, 0.62), c, w, true)
+				ci.draw_line(at.call(0.88, 0.38), at.call(0.64, 0.62), c, w, true)
 		"rocks":
 			_glass(ci, r, c, w, [Vector2(0.24, 0.3), Vector2(0.28, 0.86), Vector2(0.72, 0.86), Vector2(0.76, 0.3)], 0.5)
 		"highball":
@@ -134,6 +166,27 @@ static func draw_icon(ci: CanvasItem, name: String, rect: Rect2, c: Color, line 
 			ci.draw_line(at.call(0.6, 0.4), at.call(0.72, 0.1), c, w * 0.6, true)
 		_:
 			ci.draw_circle(at.call(0.5, 0.5), s * 0.3, c)
+
+
+## The top outline of a row of round puffs [x, y, radius] standing on a flat foot.
+static func _blob(puffs: Array, foot: float) -> Array:
+	var out := []
+	for i in 41:
+		var x := lerpf(0.16, 0.86, i / 40.0)
+		var y := foot - 0.01
+		for p: Array in puffs:
+			var d: float = p[2] * p[2] - (x - p[0]) * (x - p[0])
+			if d > 0.0:
+				y = minf(y, p[1] - sqrt(d))
+		out.append(Vector2(x, y))
+	return out + [Vector2(0.86, foot), Vector2(0.16, foot)]
+
+
+static func _wave(ci: CanvasItem, r: Rect2, y: float, half: float, c: Color, w: float) -> void:
+	var pts := []
+	for i in 17:
+		pts.append(Vector2(0.5 - half + half * i / 8.0, y + 0.025 * sin(i * TAU / 8)))
+	ci.draw_polyline(_pts(r, pts), c, w, true)
 
 
 static func _glass(ci: CanvasItem, r: Rect2, c: Color, w: float, outline: Array, fill: float) -> void:

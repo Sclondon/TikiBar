@@ -6,10 +6,14 @@ extends Node3D
 
 const BOTTLES_PER_BAY := 7  # between two canopy posts, on each shelf
 const BOTTLE_SCALE := 1.15
+const TOTEM_LAYER := 2  # only the totems are on it, for the one light meant for them
 
 var outside: OutsideView
 var hologram: Node3D  # stand a hologram here: clear for 0.8 m up and 0.9 m across
 var drink_places: Array[Vector3] = []
+var roof: OmniLight3D  # the light up in the roof, and the one straight down: the moods set them (moods.gd)
+var high: DirectionalLight3D
+var veil: MeshInstance3D  # the portholes' glass clouded over, for a moment, while the view behind it changes
 var lamps: Array[OmniLight3D] = []  # the lantern lights and the light over the tower; main.gd flickers them
 
 var _model: Node3D
@@ -24,12 +28,12 @@ func _init() -> void:
 	for p in places("drink_"):
 		drink_places.append(p.origin)
 	outside = OutsideView.new()
-	outside.scene = load("res://scenes/outside/dusk_sea.tscn")
 	add_child(outside)
+	_windows()
 	_fixed("canopy")
 	_barware = _fixed("barware")
 	_furnish()
-	_blockout()
+	_totems()
 	_jukebox()
 	_bottles()
 	_lights()
@@ -101,11 +105,13 @@ func _fixed(model: String) -> Node3D:
 	return n
 
 
-## STAND-IN posts where the totems will go, until models/totem.glb is the finished one.
-func _blockout() -> void:
-	var lib := (load("res://models/blockout.glb") as PackedScene).instantiate() as Node3D
-	_stand(lib.find_child("block_totem", true, false) as Node3D, places("place_totem_"), "totem")
-	lib.free()
+## Four carved totems, each twice: across the room from itself.
+func _totems() -> void:
+	var at := places("place_totem_")
+	for i in 4:
+		var n := (load("res://models/totem_%s.glb" % "abcd"[i]) as PackedScene).instantiate() as Node3D
+		_stand(n, [at[i], at[i + 4]], "totem_%d" % i)
+		n.free()
 
 
 ## Copies of one model at many places, melted into one mesh for each quarter of the room, so what is behind the
@@ -121,12 +127,27 @@ func _stand(src: Node3D, at: Array, id: String) -> void:
 	for q in quarters:
 		var m := Looks.melt(quarters[q])
 		m.name = "%s_%d" % [id, q]
+		m.layers = 1 | TOTEM_LAYER
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
 
 
+## The daylight in the portholes and under them, and the veil on their glass.
+func _windows() -> void:
+	var w := (load("res://models/windows.glb") as PackedScene).instantiate()
+	for pair: Array in [["daylight", "daylight"], ["glass", "veil"]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = (w.find_child(pair[0], true, false) as MeshInstance3D).mesh
+		mi.material_override = Looks.named(pair[1])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.name = pair[1]
+		add_child(mi)
+		veil = mi
+	w.free()
+
+
 func _jukebox() -> void:
-	var j := (load("res://models/jukebox.glb") as PackedScene).instantiate() as Node3D
+	var j := (load("res://models/jukebox_carved.glb") as PackedScene).instantiate() as Node3D
 	j.name = "jukebox"
 	j.transform = places_one("place_jukebox")
 	add_child(j)
@@ -190,16 +211,21 @@ func _lights() -> void:
 	top.shadow_blur = 1.5
 	for p in places("lamp_"):
 		_lamp(p.origin, Color("ffc08a"), 7.5, 1.5)
-	var room := OmniLight3D.new()  # up in the roof, for the walls and ceiling
-	room.light_color = Color("ff9a5c")
-	room.light_energy = 1.4
-	room.omni_range = 15.0
-	room.omni_attenuation = 0.8
-	room.position = Vector3(0, 5.6, 0)
-	add_child(room)
-	var high := DirectionalLight3D.new()  # straight down, as from the roof's lanterns: the thatch's outer side, palms, seating
-	high.light_color = Color("ffb878")
-	high.light_energy = 0.32
+	roof = OmniLight3D.new()  # up in the roof, for the walls and ceiling
+	roof.omni_range = 15.0
+	roof.omni_attenuation = 0.8
+	roof.position = Vector3(0, 5.6, 0)
+	add_child(roof)
+	# low in the middle and warm, seen by nothing but the totems: as from the floor lanterns, up over every face
+	var faces := OmniLight3D.new()
+	faces.light_color = Color("ffa050")
+	faces.light_energy = 2.2
+	faces.omni_range = 12.0
+	faces.omni_attenuation = 0.4
+	faces.light_cull_mask = TOTEM_LAYER
+	faces.position = Vector3(0, 0.5, 0)
+	add_child(faces)
+	high = DirectionalLight3D.new()  # straight down, as from the roof's lanterns: the thatch's outer side, palms, seating
 	high.rotation_degrees = Vector3(-90, 0, 0)
 	add_child(high)
 

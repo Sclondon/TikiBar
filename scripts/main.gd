@@ -13,6 +13,7 @@ var book := DrinkBook.new()
 var cam: OrbitCam
 var hud: Hud
 var link := AccountLink.new()
+var moods := Moods.new()
 var glass_scale := 1.3  # on top of the models' own (about 1.5x life size)
 var lamp_energy := 1.15
 var env: Environment
@@ -32,6 +33,7 @@ var _press_ok := false  # this press can still be a tap
 var _press_index := 0
 var _press_at := Vector2.ZERO
 var _press_drink := ""
+var _press_juke := false  # it landed on the jukebox or its hologram
 var _finger_ms := -10000  # when a real finger was last felt
 var _t := 0.0
 
@@ -42,6 +44,8 @@ func _ready() -> void:
 	cam = OrbitCam.new()
 	add_child(cam)
 	cam.make_current()
+	moods.main = self
+	add_child(moods)
 	hud = Hud.new()
 	hud.main = self
 	add_child(hud)
@@ -53,6 +57,10 @@ func _ready() -> void:
 	hud.card.deleted.connect(_on_deleted)
 	hud.card.rated.connect(_on_rated)
 	hud.add_pressed.connect(_on_add)
+	hud.mood_pressed.connect(moods.next)
+	hud.sound_pressed.connect(moods.toggle_sound)
+	moods.changed.connect(_on_mood)
+	_on_mood()
 	cam.dragged.connect(hud.hide_hint)
 	cam.turned.connect(_on_turned)
 	hud.refresh_add(book.drinks.size() < max_drinks())
@@ -215,10 +223,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			_press_index = event.index
 			_press_at = event.position
 			_press_drink = drink_at(event.position)  # what was under the finger as it landed
+			_press_juke = _press_drink == "" and _selected == "" and not hud.card.visible and jukebox_at(event.position)
 		elif event.index == _press_index:
 			# (measured again: moves over a button are kept by the button)
 			if _press_ok and not event.canceled and event.position.distance_to(_press_at) * _screen_px() <= wobble:
-				_tap(_press_drink)
+				if _press_juke:
+					moods.next()
+				else:
+					_tap(_press_drink)
 			_press_ok = false
 	elif event is InputEventScreenDrag and _press_ok and event.index == _press_index:
 		if event.position.distance_to(_press_at) * _screen_px() <= wobble:
@@ -273,6 +285,22 @@ func drink_at(at: Vector2) -> String:
 			best_d = d
 			best = id
 	return best
+
+
+## Is this place on screen on the jukebox or the hologram over it?
+func jukebox_at(at: Vector2) -> bool:
+	var foot := room.places_one("place_jukebox").origin
+	var side := cam.global_basis.x * 0.5
+	var r := Rect2(cam.unproject_position(foot + side), Vector2.ZERO)
+	for p: Vector3 in [foot - side, foot + Vector3(0, 1.2, 0)]:
+		if cam.is_position_behind(p):
+			return false
+		r = r.expand(cam.unproject_position(p))
+	return r.has_point(at)
+
+
+func _on_mood() -> void:
+	hud.show_mood(moods.mood.icon, moods.sound.on)
 
 
 func _tap(id: String) -> void:

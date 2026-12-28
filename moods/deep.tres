@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="RoomMood" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/room_mood.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "deep"
+icon = "reef"
+lamps = 0.95
+lamp_colour = Color(1, 0.74, 0.5, 1)
+roof = 0.75
+roof_colour = Color(0.24, 0.5, 0.74, 1)
+high = 0.3
+high_colour = Color(0.3, 0.66, 0.92, 1)
+ambient = 0.85
+ambient_colour = Color(0.1, 0.27, 0.4, 1)
+exposure = 0.98
+lanterns = Color(1, 0.8, 0.56, 1)
+shelf = Color(0.82, 0.66, 0.46, 1)
+pools = 0.36
+outside = "res://scenes/outside/deep_reef.tscn"
+daylight = Color(0.2, 0.62, 1, 0.75)
+shimmer = 0.22
+veil = Color(0.1, 0.44, 0.74, 1)
+hologram = "res://models/holo_jelly.glb"
+hologram_size = 0.95
+hologram_up = 0.05
+glow = Color(0.2, 0.62, 1, 1)
+glow_edge = Color(0.86, 0.9, 1, 1)
+music = "res://sounds/deep.ogg"
