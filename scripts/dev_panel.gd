@@ -22,7 +22,7 @@ func _ready() -> void:
 	add_child(v)
 	_fps = _text("", v)
 	_slider(v, "Lantern light", 0.0, 8.0, main.lamp_energy, 0.05,
-		"How bright the lantern light round the bar and the light over the bottles are. 0 = out (only the light in the "
+		"(Each mood brings its own: changing mood puts this back.) How bright the lantern light round the bar and the light over the bottles are. 0 = out (only the light in the "
 		+ "roof remains), 8 = blazing, washing out the bar top. Default 1.15. They flicker a little either way.",
 		func(x): main.lamp_energy = x)
 	_slider(v, "Room glow", 0.0, 3.0, main.env.ambient_light_energy, 0.05,

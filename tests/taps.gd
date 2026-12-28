@@ -71,6 +71,7 @@ func _reset() -> void:
 
 func _run() -> void:
 	main = (load("res://main.tscn") as PackedScene).instantiate()
+	main.moods.keep_in = ""  # never the user's own choice
 	root.add_child(main)
 	await create_timer(1.0).timeout
 	main.book.changed.disconnect(main._refresh_drinks)
@@ -167,6 +168,29 @@ func _run() -> void:
 	main._refresh_drinks()
 	_touch(_middle(id), 24, false)
 	_check("drinks rebuilt while the finger is down", main._selected == id)
+	await _reset()
+	await create_timer(0.4).timeout
+	var moods: Node = main.moods
+	var was: String = moods.mood.id
+	var juke: Vector2 = main.cam.unproject_position(main.room.places_one("place_jukebox").origin + Vector3(0, 0.45, 0))
+	_touch(juke, 31, true)
+	_touch(juke, 31, false)
+	_check("a tap on the jukebox changes the mood", moods.mood.id != was and main._selected == "")
+	was = moods.mood.id
+	_touch(juke, 32, true)
+	for i in 6:
+		_move(juke + Vector2(9.0 * i, 0) / px, 32)
+	_touch(juke, 32, false)
+	_check("a drag that starts on it does not", moods.mood.id == was)
+	for b: Array in [[main.hud.mood_button, "the mood button"], [main.hud.sound_button, "the sound button"]]:
+		was = moods.mood.id
+		var heard: bool = moods.sound.on
+		var mid: Vector2 = b[0].position + b[0].size / 2
+		_mouse(mid, true)
+		_mouse(mid, false)
+		_check(b[1], (moods.mood.id != was) == (b[0] == main.hud.mood_button) and (moods.sound.on != heard) == (b[0] == main.hud.sound_button)
+			and main._selected == "")
+	main.select(id)
 	main.hud.card.edit_drink(main.book.find(id), false)
 	_touch(Vector2(60, 60), 25, true)
 	_touch(Vector2(60, 60), 25, false)

@@ -13,6 +13,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var main = (load("res://main.tscn") as PackedScene).instantiate()
+	main.moods.keep_in = ""  # never the user's own choice
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--list="):
 			main.book.dir = a.substr(7)

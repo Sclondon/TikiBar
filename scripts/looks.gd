@@ -8,7 +8,13 @@ const PICTURED := {  # name: roughness
 	"bamboo": 0.55, "thatch": 0.95, "planks": 0.8, "weave": 0.9, "carved": 0.75, "koa": 0.35, "glaze": 0.25,
 	"coconut": 0.9, "rope": 0.95, "tapa": 0.9, "wicker": 0.85, "fabric": 0.95, "bits": 0.38, "leaves": 0.85, "brass": 0.32}
 
+## Whatever glows on the jukebox, by material name: `set_glow` gives them all the mood's colour. A new part that should
+## follow the mood only needs its name here.
+const GLOWS := {"neon": 1.0, "juke_tubes": 2.0, "juke_plate": 1.7, "juke_beam": 0.75}  # and how strongly (over 1 blooms)
+
 static var _made := {}
+static var _glow := Color("ff7a45")
+static var _glowing: Array[BaseMaterial3D] = []
 
 
 static func named(id: String) -> StandardMaterial3D:
@@ -81,10 +87,54 @@ static func named(id: String) -> StandardMaterial3D:
 				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 				m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 				m.albedo_color = Color(0.3, 0.9, 0.95, 0.13)
+			"totem", "juke_body":  # their own sheets: painted wood, and its grain and small cuts as a normal picture
+				var sheet := "totems" if id == "totem" else "jukebox"
+				m.albedo_texture = load("res://textures/%s.png" % sheet)
+				m.normal_enabled = true
+				m.normal_texture = load("res://textures/%s_normal.png" % sheet)
+				m.roughness = 0.6 if id == "totem" else 0.5
+			"juke_tubes", "juke_plate", "juke_beam":  # painted in greys: the mood gives the colour
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.albedo_texture = load("res://textures/jukebox.png")
+				if id == "juke_beam":  # one upright card on the tower's axis that turns to face the camera
+					m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+					m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+					m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			"daylight":  # what comes in at the portholes
+				return _keep(id, OutsideScene.light("halo", Color(0, 0, 0, 0)))
+			"veil":  # the glass clouded over, while the view behind it changes
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.render_priority = 5  # over the rain on the same glass
 			_:
 				return null
+	return _keep(id, m)
+
+
+static func _keep(id: String, m: StandardMaterial3D) -> StandardMaterial3D:
+	m.resource_name = id
 	_made[id] = m
 	return m
+
+
+## The mood's colour on everything that glows on the jukebox (see GLOWS), each keeping its own strength.
+static func set_glow(c: Color) -> void:
+	_glow = c
+	for m in _glowing:
+		_tint(m)
+
+
+static func _tint(m: BaseMaterial3D) -> void:
+	var k: float = GLOWS[m.resource_name]
+	m.albedo_color = Color(_glow.r * k, _glow.g * k, _glow.b * k)
+
+
+static func _glows(m: Material) -> void:
+	if m is BaseMaterial3D and m.resource_name in GLOWS and not m in _glowing:
+		_glowing.append(m)
+		_tint(m)
 
 
 ## Gives every mesh under `root` its named looks.
@@ -96,6 +146,7 @@ static func dress(root: Node) -> void:
 			var look := named(src.resource_name) if src else null
 			if look:
 				mi.set_surface_override_material(s, look)
+			_glows(look if look else src)
 
 
 ## Melts many copies of models into one mesh a material: a whole shelf of bottles is one draw.

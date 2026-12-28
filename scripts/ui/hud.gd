@@ -4,11 +4,15 @@ extends CanvasLayer
 ## (in the editor, with ?dev on the web, --dev on the command line, or five taps in the top-left corner).
 
 signal add_pressed
+signal mood_pressed
+signal sound_pressed
 
 var main: Node
 var root: Control
 var card: DrinkCard
 var add_button: TikiButton
+var mood_button: TikiButton  # shows the mood that is on
+var sound_button: TikiButton
 var hint: TikiIcon
 var dev: DevPanel
 
@@ -26,6 +30,12 @@ func _ready() -> void:
 	add_button = TikiButton.make("plus", 128, "coral")
 	add_button.pressed.connect(func(): add_pressed.emit())
 	root.add_child(add_button)
+	mood_button = TikiButton.make("sunset", 104)
+	mood_button.pressed.connect(func(): mood_pressed.emit())
+	root.add_child(mood_button)
+	sound_button = TikiButton.make("sound", 104)
+	sound_button.pressed.connect(func(): sound_pressed.emit())
+	root.add_child(sound_button)
 	hint = TikiIcon.new()
 	hint.icon = "drag"
 	hint.colour = Color(TikiStyle.CREAM, 0.8)
@@ -84,11 +94,33 @@ func _layout() -> void:
 	card.size = r.size
 	if is_portrait():
 		add_button.position = Vector2((s.x - 128) * 0.5, s.y - 128 - 36)
+		mood_button.size = Vector2(104, 104)
+		mood_button.position = Vector2(44, s.y - 104 - 48)
+		sound_button.position = Vector2(s.x - 104 - 44, s.y - 104 - 48)
 		hint.position = Vector2((s.x - 120) * 0.5, s.y - 128 - 36 - 150)
 	else:
 		add_button.position = Vector2(s.x - 128 - 36, s.y - 128 - 36)
+		mood_button.size = Vector2(128, 128)
+		mood_button.position = Vector2(36, s.y - 128 - 36)
+		sound_button.position = Vector2(36 + 128 + 24, s.y - 128 - 36)
 		hint.position = Vector2((s.x - 120) * 0.5, s.y - 160)
 	add_button.size = Vector2(128, 128)
+	sound_button.size = mood_button.size
+	_show_buttons()
+
+
+## The mood and sound buttons stay beside an open card on a wide screen; on a phone held upright the card is over them.
+func _show_buttons() -> void:
+	var clear := not card.visible or not is_portrait()
+	mood_button.visible = clear
+	sound_button.visible = clear
+
+
+func show_mood(icon: String, sound_on: bool) -> void:
+	mood_button.icon = icon
+	mood_button.queue_redraw()
+	sound_button.icon = "sound" if sound_on else "sound_off"
+	sound_button.queue_redraw()
 
 
 func refresh_add(can_add: bool) -> void:
@@ -113,6 +145,7 @@ func _open_card() -> void:
 	_card_open = true
 	_layout()
 	card.visible = true
+	_show_buttons()
 	var r := _card_rect()
 	var from := r.position + (Vector2(0, r.size.y + 40) if is_portrait() else Vector2(r.size.x + 40, 0))
 	card.position = from
@@ -132,6 +165,7 @@ func hide_card() -> void:
 	tw.tween_callback(func():
 		if not _card_open:
 			card.visible = false
+			_show_buttons()
 			add_button.visible = true)
 
 

@@ -10,6 +10,7 @@ func snap(n):
 	root.get_texture().get_image().save_png(out.path_join(tag + "_" + n + ".png"))
 func _run():
 	var m = load("res://main.tscn").instantiate()
+	m.moods.keep_in = ""  # never the user's own choice
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.substr(6)
 		if a.begins_with("--tag="): tag = a.substr(6)

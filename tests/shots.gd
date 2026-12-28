@@ -31,6 +31,7 @@ func _wait(sec: float) -> void:
 
 func _run() -> void:
 	var main = (load("res://main.tscn") as PackedScene).instantiate()
+	main.moods.keep_in = ""  # never the user's own choice
 	root.add_child(main)
 	await _wait(1.5)
 	for i in 4:
