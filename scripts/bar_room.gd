@@ -1,10 +1,10 @@
 class_name BarRoom
 extends Node3D
-## The round room: the ring counter, the bottle tower, canopy and portholes from round_bar.glb, with everything that is
+## The round room: the ring counter, the bottle tower, canopy and portholes from tiki_room.glb, with everything that is
 ## a model of its own (totems, jukebox, palms, bottles) set on that model's marked places, and the lights.
 ## Swap a stand-in by replacing its .glb; add more things at the places `places("place_hang_")` and so on give.
 
-const BOTTLES_PER_BAY := 6  # between two totems, on each shelf
+const BOTTLES_PER_BAY := 7  # between two canopy posts, on each shelf
 const BOTTLE_SCALE := 1.15
 
 var outside: OutsideView
@@ -16,7 +16,7 @@ var _model: Node3D
 
 
 func _init() -> void:
-	_model = (load("res://models/round_bar.glb") as PackedScene).instantiate()
+	_model = (load("res://models/tiki_room.glb") as PackedScene).instantiate()
 	add_child(_model)
 	Looks.dress(_model)
 	_cast_only(_model, "carved")  # the counter's body shades the floor; the shelves and thatch would shade the drinks
@@ -25,8 +25,7 @@ func _init() -> void:
 	outside = OutsideView.new()
 	outside.scene = load("res://scenes/outside/dusk_sea.tscn")
 	add_child(outside)
-	_stand("totem", "place_totem_")
-	_stand("palm", "place_palm_")
+	_blockout()
 	_jukebox()
 	_bottles()
 	_lights()
@@ -45,16 +44,31 @@ func places(prefix: String) -> Array[Transform3D]:
 	return out
 
 
-func _stand(model: String, prefix: String) -> void:
-	var src := (load("res://models/%s.glb" % model) as PackedScene).instantiate() as Node3D
-	var items := []
-	for p in places(prefix):
-		items.append([src, p])
-	var m := Looks.melt(items)
-	m.name = model
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
-	src.free()
+## SIMPLE SHAPES while the layout is being settled: everything in blockout.glb, each at its places.
+func _blockout() -> void:
+	var lib := (load("res://models/blockout.glb") as PackedScene).instantiate() as Node3D
+	for pair in [["booth", "place_booth_"], ["totem", "place_totem_"], ["palm", "place_palm_"], ["side", "place_side_"],
+			["stool", "place_stool_"]]:
+		_stand(lib.find_child("block_" + pair[0], true, false) as Node3D, places(pair[1]), pair[0])
+	_stand(lib.find_child("block_fittings", true, false) as Node3D, [Transform3D.IDENTITY], "fittings")
+	lib.free()
+
+
+## Copies of one model at many places, melted into one mesh for each quarter of the room, so what is behind the
+## camera is not drawn.
+func _stand(src: Node3D, at: Array, id: String) -> void:
+	var quarters := {}
+	for p: Transform3D in at:
+		var way := p.origin if p.origin.length() > 0.1 else p.basis.z  # (booths are marked at the middle, turned)
+		var q := 0 if at.size() == 1 else int(floor(fposmod(atan2(way.x, way.z), TAU) / (TAU / 4)))
+		if not quarters.has(q):
+			quarters[q] = []
+		quarters[q].append([src, p])
+	for q in quarters:
+		var m := Looks.melt(quarters[q])
+		m.name = "%s_%d" % [id, q]
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
 
 
 func _jukebox() -> void:
@@ -97,7 +111,7 @@ func _bottles() -> void:
 						var hold: int = deck[k]
 						deck[k] = deck[o]
 						deck[o] = hold
-				var a := bay * TAU / 4 + deg_to_rad(lerpf(-27.0, 27.0, float(i) / (BOTTLES_PER_BAY - 1)))
+				var a := bay * TAU / 4 + deg_to_rad(lerpf(-35.0, 35.0, float(i) / (BOTTLES_PER_BAY - 1)))
 				a += rng.randf_range(-0.012, 0.012)
 				var b := Basis(Vector3.UP, a + rng.randf_range(-0.25, 0.25)).scaled(Vector3.ONE * BOTTLE_SCALE)
 				var kind := kinds[deck.pop_back()] as MeshInstance3D
@@ -111,17 +125,17 @@ func _bottles() -> void:
 
 func _lights() -> void:
 	# over the tower: throws every drink's shadow outward, the same from all sides, so only this one needs shadows
-	var top := _lamp(Vector3(0, 3.7, 0), Color("ffc890"), 6.0, 1.05)
+	var top := _lamp(Vector3(0, 4.3, 0), Color("ffc890"), 8.0, 1.3)
 	top.shadow_enabled = true
 	top.shadow_blur = 1.5
 	for p in places("lamp_"):
-		_lamp(p.origin + Vector3(p.origin.x, 0, p.origin.z).normalized() * 1.5, Color("ffc08a"), 5.0, 1.0)
+		_lamp(p.origin, Color("ffc08a"), 7.5, 1.5)
 	var room := OmniLight3D.new()  # up in the roof, for the walls and ceiling
 	room.light_color = Color("ff9a5c")
-	room.light_energy = 1.3
-	room.omni_range = 12.0
+	room.light_energy = 1.4
+	room.omni_range = 15.0
 	room.omni_attenuation = 0.8
-	room.position = Vector3(0, 5.0, 0)
+	room.position = Vector3(0, 5.6, 0)
 	add_child(room)
 	var cool := DirectionalLight3D.new()  # a faint evening teal against all the lamp amber
 	cool.light_color = Color("5fb3c8")

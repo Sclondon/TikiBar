@@ -40,6 +40,22 @@ static func named(id: String) -> StandardMaterial3D:
 			"lamp_glow":  # glows by itself, never washed white by its own lamp
 				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 				m.albedo_color = Color("ffb04a")
+			"steel":
+				m.albedo_color = Color(0.5, 0.52, 0.52)
+				m.metallic_specular = 0.8
+				m.roughness = 0.35
+			"glassware":
+				m.albedo_color = Color(0.8, 0.92, 0.92, 0.3)
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.roughness = 0.1
+			"glow_panel":
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.albedo_color = Color("d98a3c")
+			"leaf_block":
+				m.albedo_color = Color("3f7a2c")
+			"fabric":
+				m.albedo_texture = load("res://textures/tapa.png")
+				m.albedo_color = Color(1.0, 0.62, 0.45)
 			"neon":
 				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 				m.albedo_color = Color("ff7a45")

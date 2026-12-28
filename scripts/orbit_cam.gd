@@ -9,11 +9,14 @@ extends Camera3D
 signal dragged
 signal turned(by: Vector2)  # a one-finger drag while `hold` is on (a drink is being shown): turns the drink instead
 
+const RING := 2.73  # the ring the camera looks at: the drinks stand there (tools/room_shapes.py, DRINK_R)
+const EDGE := 2.97  # the counter's outer edge
+
 var hold := false
 var yaw := 0.0  # radians round the bar, 0 = the front; grows without end
 var pitch := -0.1
 var dist := 4.0  # from the ring point to the camera
-var ring := 1.5  # the ring the camera looks at (the drinks stand at 1.5)
+var ring := RING
 var height := 1.85
 var phone_width := 2.15  # metres of the counter's front across a portrait screen: close, the bar's sides cropped
 var frame_height := 3.5  # metres top to bottom at the counter on a wide screen
@@ -24,11 +27,11 @@ var wide_height := 2.1
 var pitch_min := deg_to_rad(-30.0)
 var pitch_max := deg_to_rad(14.0)
 var dist_min := 0.6
-var dist_max := 4.6  # keeps the camera inside the palms and the wall (they start at 6.2 from the middle)
+var dist_max := 4.6  # keeps the camera clear of the booths' tables (they start at 7.5 from the middle)
 
 var _goal_yaw := 0.0  # only followed while gliding to a drink
 var _gliding := false
-var _goal_ring := 1.5
+var _goal_ring := RING
 var _goal_height := 1.85
 var _goal_pitch := -0.1
 var _goal_dist := 4.0
@@ -78,7 +81,7 @@ func overview() -> void:
 	_overview = true
 	_gliding = false
 	_settling = true
-	_goal_ring = 1.5
+	_goal_ring = RING
 	_goal_height = phone_height if portrait() else wide_height
 	_goal_pitch = -0.08
 	_goal_dist = fit_distance()
@@ -149,7 +152,7 @@ func handle(event: InputEvent) -> bool:
 			_settling = false
 			# the counter's front follows the finger, a little faster so a full round is a few swipes
 			var metres: float = by.x * 2.0 * dist * _half_tan().y
-			var d := Vector2(-metres / 1.84 * 1.35, -by.y * 1.6)
+			var d := Vector2(-metres / EDGE * 1.35, -by.y * 1.6)
 			yaw += d.x
 			pitch = clampf(pitch + d.y, pitch_min, pitch_max)
 			_vel = _vel.lerp(d / maxf(get_process_delta_time(), 0.008) * 0.7, 0.5)

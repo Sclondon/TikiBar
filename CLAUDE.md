@@ -11,6 +11,28 @@ Read `README.md` first (controls, layout, commands, tests owed). Placeholder nam
 - Published 2026-12-26 on their "Push": public repo Sclondon/TikiBar (Pages serves `build/`), site page `/tiki-bar`. Bump `?v=` in the site's `src/pages/TikiBar/page.tsx` with each game push.
 - Stage: layout. They are still shaping it, so no test suites yet (the owed list is in the README).
 
+## The finished room (started 2026-12-28, branch `finished-room`, not live)
+
+The user's calls:
+- "Yes" (2026-12-28), asked whether they are happy with the round layout and the look of the concept picture
+  (`art/concept/tiki_bar_concept_01.png`, not in git), with the jukebox staying on the tower and the totems moving to
+  the walls. **All four are approved.** The picture is for look and contents; our layout stands; no ink outlines.
+- "The outer ring needs booth seating" (same day).
+- "And it needs to be a more realistic bar with space behind the bar and all things bars have" (same day).
+
+Claude's arrangement for the last two (our pick, **not yet approved**; the numbers are in `tools/room_shapes.py`, "the plan"):
+- The bar, from the middle out: back bar (cupboards and a counter 0.92 m high, r 1.05; three lit bottle shelves above;
+  the jukebox on the lid at 2.56 m, same footprint as before), a walkway 1.0 m wide, a steel worktop 0.9 m high, then the
+  bar top 1.1 m high and 0.6 m deep, r 2.36 to 2.97. A 0.8 m lift-up flap with a low door is at the back (180 degrees).
+- 56 drinks in ONE row at r 2.73, 0.29 m apart, same order as before, none on the flap. Tools stand on the bar top's inner
+  strip, behind the drinks, in four stations (mixing, garnish, beer taps, till), none behind the first six.
+- The room is 18.4 m across, walls 5 m. Eight booths, one under each porthole, 3.4 m wide with backs 1.36 m high (the
+  porthole's rim starts at 1.43). Between them: a totem place (3.6 m tall, 0.9 m wide) with a palm one side.
+- **Keep r 3.7 to 7.4 clear above 0.8 m**: the camera goes round there. Booth tables start at 7.5, stools stand at 3.4.
+- Four slim canopy posts at the shelves' rim. Glass racks hang at the two back posts.
+- Simple shapes so far (`models/blockout.glb`): booths, stools, palms, totem-sized posts, all the fittings. The thatch is
+  three plain skirts. `models/tiki_room.glb` replaces `round_bar.glb`, which is retired in place.
+
 ## The round bar (built 2026-12-26, live 2026-12-27, layout stage)
 
 The user's words (through the orchestrator): "We'll need bottles for all the different types of alcohol to put on the
@@ -20,7 +42,7 @@ to click on cocktails to view the models and ingredients list. we should also ma
 proper high quality models as well as better thatching, indoor palms and other decorative elements. Rather than a
 straight bar, it should be a circular bar you can go all the way around."
 
-Claude's picks for it (change freely):
+Claude's picks for it (sizes, totems and drink rows are replaced by the finished room above):
 - Drinks stand only on the ring counter (the old shelves now hold bottles). 56 places: the first 28 in an outer row, in
   the list's order (the first six across the front, left to right, then on round to the right), the next 28 in an inner
   row that stands in the outer row's gaps.
@@ -35,7 +57,7 @@ Claude's picks for it (change freely):
 - 28 bottle kinds (the asked-for ones, plus a second dasher bottle); 72 bottles on three shelves, opaque and painted
   (liquid, clear glass above it, label, cap in one picture), not see-through: 72 clear bottles would not sort and
   would cost a phone too much.
-- A concept picture (`art/concept/`, not in git; not approved by the user) shows the jukebox on the floor by the wall instead;
+- A concept picture (`art/concept/`, not in git; its look approved 2026-12-28) shows the jukebox on the floor by the wall instead;
   from the opening view on a phone the bar would hide it there.
 - Eight portholes, real holes in the wall. The outside is dusk over the sea for now, only to have something there.
 
@@ -129,5 +151,5 @@ on the left.
 First pass done: the bar, six classics, card view/edit/add/delete/rate, dev panel, web export checked in a browser.
 Not yet: the owed tests (README), a real phone. Account saving and the cart were added
 the same day (tested with `tests/save.gd` and in a browser with a stand-in account; no real signed-in save checked yet).
-The round bar went live on 2026-12-27, stand-ins and all: the user saw its pictures and said "push", with no comment on the
-layout or the concept picture, so neither is approved. The jukebox stayed on the tower.
+The round bar went live on 2026-12-27, stand-ins and all: the user saw its pictures and said "push".
+The layout and the concept picture were approved the next day (see The finished room).

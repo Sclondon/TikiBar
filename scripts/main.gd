@@ -2,7 +2,7 @@ extends Node3D
 ## The tiki bar: the round room (BarRoom), the drinks set out round the ring counter from the DrinkBook,
 ## tap a drink for its card. The UI lives in Hud (scripts/ui/hud.gd).
 
-const SHOW_R := 1.98  # a chosen drink floats this far from the middle, just over the counter's edge, and this far up
+const SHOW_R := 3.12  # a chosen drink floats this far from the middle, just over the counter's edge, and this far up
 const SHOW_UP := 0.3
 
 var book := DrinkBook.new()

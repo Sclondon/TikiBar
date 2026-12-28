@@ -70,6 +70,7 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
 
 - `tests/save.gd`: 32 checks of saving and joining lists (starters, both sides edited, deletions, failed load, the first
   version's files, two accounts on one browser, damage). Run it after any change to `drink_book.gd` or `account_link.gd`.
+- `tests/views.gd`: the room from round the bar, above, behind the counter and at a booth, with costs (scratch list).
 - `tests/shots.gd`: pictures (reads the saved list, changes nothing). `tests/attract.gd`: the arcade's preview film.
 
 Owed, to run together once the layout is set:
