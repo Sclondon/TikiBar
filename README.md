@@ -70,6 +70,8 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
 
 - `tests/save.gd`: 32 checks of saving and joining lists (starters, both sides edited, deletions, failed load, the first
   version's files, two accounts on one browser, damage). Run it after any change to `drink_book.gd` or `account_link.gd`.
+- `tests/taps.gd`: taps in a real window (every drink of a full counter, odd finger numbers, mouse, wobble, drags, pinch).
+  Run it at 390x844, 844x390 and 1600x900 after any change to the input or picking code.
 - `tests/shots.gd`: pictures (reads the saved list, changes nothing). `tests/attract.gd`: the arcade's preview film.
 
 Owed, to run together once the layout is set:

@@ -120,8 +120,14 @@ on the left.
 - A prism's side faces must run against its front cap's edge order, or the inside-out check finds a third of them
   reversed (fixed in `tiki_shapes.prism`).
 - In headless Chrome the game can take over 15 s to say TIKIBAR_HELLO: wait for the message, not a time.
-- On a device with a touch screen Godot ignores the mouse here (it only turns the mouse into touches when there is no touch
-  screen), so in a browser test that pretends to be a phone, send real touches; a touch-screen laptop's mouse likely fails too.
+- **Never ask for finger number 0.** iPhone Safari numbers every touch differently (big, even negative), and Godot's web
+  build passes that on as `event.index` (godot issue 95941). Until 2026-12-28 `main.gd` took taps only from index 0, so
+  drinks could not be tapped on the user's iPhone while dragging and the buttons worked. A browser test must send made-up
+  touches with odd identifiers: Playwright's own taps are number 0 and hide it.
+- Godot turns the mouse into touches only when there is no touch screen, so a touch-screen laptop's mouse did nothing;
+  `main.gd` now switches it on always, and ignores the mouse for 0.8 s after a finger so one tap is not two.
+- Tap sizes are in the page's own pixels (`_screen_px()`), not UI units: 14 units was 8 px on a phone, 4 px on its side.
+  The bar stays put until a press has moved past the tap wobble; before that a slightly shaky tap flung it round.
 - `tests/shots.gd` reads the real save file (the user's list on this PC), so it must never write.
 
 ## State (2026-12-26)

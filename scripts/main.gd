@@ -4,6 +4,10 @@ extends Node3D
 
 const SHOW_R := 1.98  # a chosen drink floats this far from the middle, just over the counter's edge, and this far up
 const SHOW_UP := 0.3
+# in the page's own pixels, about 0.16 mm each on a phone
+const FINGER_REACH := 26.0  # a tap this far outside a drink's picture still counts
+const FINGER_WOBBLE := 12.0  # a press that moves further than this is a drag
+const MOUSE_WOBBLE := 6.0
 
 var book := DrinkBook.new()
 var cam: OrbitCam
@@ -24,12 +28,16 @@ var _liquid_mats := {}
 var _spot: OmniLight3D
 var _turn := Vector2.ZERO  # how far the chosen drink has been turned by hand: round, and tipped
 var _focus := 0.0  # 0 = the bar, 1 = one drink being shown (the lamps drop back)
+var _press_ok := false  # this press can still be a tap
+var _press_index := 0
 var _press_at := Vector2.ZERO
-var _press_moved := false
+var _press_drink := ""
+var _finger_ms := -10000  # when a real finger was last felt
 var _t := 0.0
 
 
 func _ready() -> void:
+	Input.emulate_touch_from_mouse = true  # Godot leaves this off on a device with a touch screen, whose mouse then did nothing
 	_build_world()
 	cam = OrbitCam.new()
 	add_child(cam)
@@ -140,6 +148,16 @@ func _make_glass(d: Dictionary) -> Node3D:
 			mi.set_surface_override_material(0, _glass_mat)
 		elif mi.name.ends_with("_liquid"):
 			mi.set_surface_override_material(0, _liquid(d["colour"]))
+	var box := AABB()
+	for m in node.find_children("*", "MeshInstance3D", true, false):
+		var at := Transform3D.IDENTITY
+		var up: Node = m
+		while up != node:
+			at = (up as Node3D).transform * at
+			up = up.get_parent()
+		var b: AABB = at * (m as MeshInstance3D).get_aabb()
+		box = b if box.size == Vector3.ZERO else box.merge(b)
+	node.set_meta("box", box)
 	return node
 
 
@@ -182,35 +200,86 @@ func _on_turned(by: Vector2) -> void:
 # ---------------------------------------------------------------- input
 
 func _unhandled_input(event: InputEvent) -> void:
+	var by_mouse := event.device == InputEvent.DEVICE_ID_EMULATION  # a touch Godot made from the mouse
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		if by_mouse:
+			if Time.get_ticks_msec() - _finger_ms < 800:  # the mouse click a browser adds after a finger's tap
+				return
+		else:
+			_finger_ms = Time.get_ticks_msec()
+	var wobble := MOUSE_WOBBLE if by_mouse else FINGER_WOBBLE
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			_press_ok = cam.fingers() == 0  # a second finger makes it a pinch
+			# never ask for finger number 0: iPhones and iPads number every touch differently
+			_press_index = event.index
 			_press_at = event.position
-			_press_moved = false
-		elif not _press_moved and event.index == 0:
-			_tap(event.position)
-	elif event is InputEventScreenDrag:
-		if event.position.distance_to(_press_at) > 14.0:
-			_press_moved = true
+			_press_drink = drink_at(event.position)  # what was under the finger as it landed
+		elif event.index == _press_index:
+			# (measured again: moves over a button are kept by the button)
+			if _press_ok and not event.canceled and event.position.distance_to(_press_at) * _screen_px() <= wobble:
+				_tap(_press_drink)
+			_press_ok = false
+	elif event is InputEventScreenDrag and _press_ok and event.index == _press_index:
+		if event.position.distance_to(_press_at) * _screen_px() <= wobble:
+			cam.keep(event)  # still a tap: the bar stays put
+			get_viewport().set_input_as_handled()
+			return
+		_press_ok = false
 	if cam.handle(event):
 		get_viewport().set_input_as_handled()
 
 
-func _tap(at: Vector2) -> void:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and cam:  # a finger lifted while away is never heard of
+		_press_ok = false
+		cam.let_go()
+
+
+## How many of the page's own pixels (the same size under a finger on every phone) one unit of the UI covers.
+func _screen_px() -> float:
+	return get_viewport().get_screen_transform().get_scale().x / maxf(DisplayServer.screen_get_scale(), 0.1)
+
+
+## The drink at a place on screen, or "": the nearest whose picture is within a fingertip of it.
+func drink_at(at: Vector2) -> String:
 	var best := ""
 	var best_d := 1e9
+	var reach := FINGER_REACH / _screen_px()
 	for id in _drink_nodes:
 		var n: Node3D = _drink_nodes[id]
-		var mid: Vector3 = n.global_position + Vector3(0, 0.1 * glass_scale, 0)
-		if cam.is_position_behind(mid) or Vector2(mid.x, mid.z).dot(Vector2(sin(cam.yaw), cos(cam.yaw))) < 0.0:  # the far side
+		var foot := n.global_position
+		if Vector2(foot.x, foot.z).dot(Vector2(sin(cam.yaw), cos(cam.yaw))) < 0.0:  # the far side
 			continue
-		var p := cam.unproject_position(mid)
-		# reach grows as drinks get small on screen, so a far-off one is still easy to hit
-		var d := p.distance_to(at)
-		if d < 70.0 and d < best_d:
+		var box: AABB = n.get_meta("box")
+		var r := Rect2()
+		var seen := true
+		for i in 8:
+			var corner := n.global_transform * box.get_endpoint(i)
+			if cam.is_position_behind(corner):
+				seen = false
+				break
+			var p := cam.unproject_position(corner)
+			r = Rect2(p, Vector2.ZERO) if i == 0 else r.expand(p)
+		if not seen:
+			continue
+		var off := at.distance_to(at.clamp(r.position, r.end))
+		if off > reach:
+			continue
+		if id == _selected and off == 0.0:  # it floats in front of all the others
+			return id
+		var d := off + at.distance_to(r.get_center()) * 0.25  # on two at once: the one whose middle is nearer
+		if d < best_d:
 			best_d = d
 			best = id
-	if best != "":
-		select(best)
+	return best
+
+
+func _tap(id: String) -> void:
+	# (never while a recipe is being typed: that would throw it away)
+	if id == "" or not _drink_nodes.has(id) or (hud.card.visible and hud.card.editing):
+		return
+	select(id)
 
 
 func select(id: String) -> void:
