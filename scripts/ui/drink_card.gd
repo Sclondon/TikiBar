@@ -10,6 +10,7 @@ signal rated(id: String, stars: int)
 
 const POLE := 22.0  # bamboo frame thickness
 const PAD := 34.0
+const PICTURE := 56.0  # an ingredient's picture stands where other sections have their mark, so its words lose no room
 
 var drink: Dictionary = {}
 var editing := false
@@ -147,12 +148,13 @@ func show_drink(d: Dictionary) -> void:
 	_body.add_child(top)
 	_body.add_child(_rule())
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 18)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 2)
 	for ing in drink["ingredients"]:
 		if str(ing["amount"]).strip_edges() == "" and str(ing["item"]).strip_edges() == "":
 			continue
+		grid.add_child(IngredientIcon.make(ing["item"], PICTURE))
 		var a := TikiStyle.label(ing["amount"], 28, TikiStyle.LAGOON)
 		a.autowrap_mode = TextServer.AUTOWRAP_OFF
 		grid.add_child(a)
@@ -160,7 +162,7 @@ func show_drink(d: Dictionary) -> void:
 		it.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(it)
 	if grid.get_child_count() > 0:
-		_body.add_child(_section("jigger", grid))
+		_body.add_child(grid)
 	for pair in [["shaker", "method"], ["lime", "garnish"], ["note", "notes"]]:
 		if str(drink[pair[1]]).strip_edges() != "":
 			_body.add_child(_section(pair[0], TikiStyle.label(drink[pair[1]], 28)))
@@ -244,10 +246,13 @@ func edit_drink(d: Dictionary, is_new: bool) -> void:
 	var ing_box := VBoxContainer.new()
 	ing_box.add_child(_rows)
 	var more := TikiButton.make("plus", 60)
-	more.pressed.connect(func(): _add_row("", "").get_child(0).grab_focus())
+	more.pressed.connect(func(): _add_row("", "").get_child(1).grab_focus())
+	var under := MarginContainer.new()  # under the amounts
+	under.add_theme_constant_override("margin_left", int(PICTURE))
 	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	ing_box.add_child(more)
-	_body.add_child(_section("jigger", ing_box))
+	under.add_child(more)
+	ing_box.add_child(under)
+	_body.add_child(ing_box)
 	_method = _text_edit(drink["method"], 120)
 	_body.add_child(_section("shaker", _method))
 	_garnish = LineEdit.new()
@@ -272,6 +277,8 @@ func edit_drink(d: Dictionary, is_new: bool) -> void:
 func _add_row(amount: String, item: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
+	var pic := IngredientIcon.make(item, PICTURE - 8)
+	row.add_child(pic)
 	var a := LineEdit.new()
 	a.text = amount
 	a.placeholder_text = "1 oz"
@@ -282,6 +289,7 @@ func _add_row(amount: String, item: String) -> HBoxContainer:
 	it.text = item
 	it.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	TikiStyle.style_field(it, 26)
+	it.text_changed.connect(func(t: String): pic.text = t)
 	row.add_child(it)
 	var x := TikiButton.make("close", 48, "paper")
 	x.icon_colour = TikiStyle.INK_SOFT
@@ -326,8 +334,8 @@ func _collect() -> Dictionary:
 	for row in _rows.get_children():
 		if row.is_queued_for_deletion():
 			continue
-		var a: String = (row.get_child(0) as LineEdit).text.strip_edges()
-		var it: String = (row.get_child(1) as LineEdit).text.strip_edges()
+		var a: String = (row.get_child(1) as LineEdit).text.strip_edges()
+		var it: String = (row.get_child(2) as LineEdit).text.strip_edges()
 		if a != "" or it != "":
 			ing.append({"amount": a, "item": it})
 	d["ingredients"] = ing

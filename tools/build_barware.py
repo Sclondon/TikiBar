@@ -74,34 +74,12 @@ put(o, "steel_dark")
 pipe(m, [(0.03, 0, 0.004), (0.12, 0.01, 0.01)], 0.007, "steel", 5)
 lathe(on(s, TOP_R, z + 0.018, 0.2, 0.058) @ R(math.pi / 2, 4, "Y"), [(0, -0.1), (0.018, -0.1), (0.012, 0.03), (0.016, 0.1), (0, 0.11)], "wood", 8)
 
-# ---- garnishes: a steel tray of heaps, straws, parasols, napkins ----
+# ---- garnishes: a steel tray, straws, parasols, napkins ----
 s = STATIONS["garnish"]
 box(on(s, TOP_R, BT), 0.5, 0.15, 0.012, "steel")
 for dx, sx, dy, sy in ((0, 0.5, -0.072, 0.008), (0, 0.5, 0.072, 0.008), (-0.247, 0.008, 0, 0.15), (0.247, 0.008, 0, 0.15), (-0.125, 0.006, 0, 0.14), (0, 0.006, 0, 0.14), (0.125, 0.006, 0, 0.14)):
     box(on(s, TOP_R, BT, dx, dy), sx, sy, 0.05, "steel")
-for k in range(9):   # lime wheels
-    m = on(s, TOP_R, BT + 0.03 + 0.004 * k, -0.187 + rnd.uniform(-0.022, 0.022), rnd.uniform(-0.03, 0.03)) @ R(rnd.uniform(-0.5, 0.5), 4, "X") @ R(rnd.uniform(-0.5, 0.5), 4, "Y")
-    o = S.lathe("part", [(0, 0), (0.028, 0), (0.028, 0.006), (0, 0.006)], "bits", segs=12, matrix=m)
-    uv = o.data.uv_layers.active.data          # each wheel's face takes the whole round picture
-    inv = m.inverted()
-    for p in o.data.polygons:
-        for li in p.loop_indices:
-            v = inv @ o.data.vertices[o.data.loops[li].vertex_index].co
-            uv[li].uv = (v.x, v.y)
-    put(o, "lime" if k % 4 else "orange")
-for k in range(8):   # pineapple wedges
-    m = on(s, TOP_R, BT + 0.018 + 0.006 * k, -0.062 + rnd.uniform(-0.025, 0.025), rnd.uniform(-0.035, 0.035), rnd.random() * 6)
-    o = S.prism("part", [(0, 0), (0.05, 0), (0.042, 0.036)], -0.007, 0.007, "bits", tile=0.05, matrix=m @ R(rnd.uniform(-0.4, 0.4), 4, "X"))
-    put(o, "pineapple")
-for k in range(14):  # cherries
-    o = S.ellipsoid("part", on(s, TOP_R, BT + 0.025 + 0.012 * (k // 6), 0.062 + rnd.uniform(-0.038, 0.038), rnd.uniform(-0.045, 0.045)).translation, (0.0125,) * 3, "bits", segs=8, rings=5)
-    put(o, "cherry")
-b = Blades()
-for k in range(26):  # mint
-    m = on(s, TOP_R, BT + 0.02, 0.187 + rnd.uniform(-0.035, 0.035), rnd.uniform(-0.045, 0.045), rnd.random() * 6)
-    b.add([m @ Vector((0, 0, 0.01)), m @ Vector((0.014, 0, 0.035)), m @ Vector((0.036, 0, 0.045 + rnd.uniform(-0.01, 0.02)))], [0.008, 0.024, 0],
-          (m.to_3x3() @ Vector((0, 1, 0))).normalized(), 10 + rnd.randrange(6), 0.55, 1.0)
-b.make("mint")
+# what lies in it, and on the cutting board: build_garnish_bar.py
 m = on(s + 8.5, TOP_R, BT)
 lathe(m, [(0, 0), (0.036, 0), (0.042, 0.11), (0.036, 0.11), (0.034, 0.02), (0, 0.02)], "wood", 12)
 for k in range(9):
@@ -184,17 +162,13 @@ box(on(s, IN_R, WT), 0.5, 0.25, 0.014, "rubber")
 for i in range(5):
     for j in range(2):
         glass(on(s, IN_R, WT + 0.014 + (0.15 if i % 2 else 0.085), (i - 2) * 0.095, (j - 0.5) * 0.11), "tall" if i % 2 else "rocks", up=False)
-# board with a knife and half limes
+# board with a knife
 s = STATIONS["board"]
 box(on(s, IN_R, WT, turn=0.06), 0.42, 0.25, 0.024, None, "koa", tile=0.6, bevel=0.005)
 mm = on(s, IN_R, WT + 0.026, 0.06, 0.03, 0.35)
 o = S.prism("part", [(-0.13, -0.016), (0.03, -0.016), (0.03, 0.016), (-0.1, 0.014)], 0.0, 0.003, "bits", tile=0.1, matrix=mm @ R(-math.pi / 2, 4, "X"))
 put(o, "steel")
 box(mm, 0.1, 0.024, 0.016, "black")
-o = bpy.data.objects[-1] if False else None
-for k in range(4):
-    c = on(s, IN_R, WT + 0.024, -0.13 + 0.065 * k, -0.05 + 0.03 * (k % 2))
-    lathe(c, [(0, 0), (0.027, 0), (0.022, 0.017), (0.01, 0.027), (0, 0.028)], "lime_skin", 10)
 # citrus press
 m = on(STATIONS["press"], IN_R + 0.03, WT)
 box(m, 0.16, 0.2, 0.025, "steel", bevel=0.006)

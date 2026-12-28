@@ -39,7 +39,8 @@ Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondo
 | `scripts/orbit_cam.gd` | Goes round the bar, pinch / wheel, glides to a drink, overview that fits the screen's shape |
 | `scripts/ui/` | `hud.gd` (screen layout), `drink_card.gd` (card: view and edit), `tiki_button.gd`, `tiki_icon.gd` (drawn symbols), `tiki_style.gd` (colours, fonts) |
 | `scripts/dev_panel.gd` | Testing knobs |
-| `models/` | From Blender, each with a `tools/<name>.blend`: `tiki_room` (shell, counter, back bar), `canopy` (thatch), `barware` (the working side and tools), `decor` (seating, palms, stools, lanterns, floats, mats), `bottles`, `glasses`; `jukebox` and `blockout` (posts where the totems go) are stand-ins. Retired: `bar`, `round_bar`, `totem`, `palm` |
+| `scripts/ingredient_match.gd`, `ui/ingredient_icon.gd` | The small picture beside each ingredient: finds it from the user's own words (a word list, never changes them) in `textures/ingredients.png`; `ingredient_cells.gd` is written by the render script |
+| `models/` | From Blender, each with a `tools/<name>.blend`: `tiki_room` (shell, counter, back bar), `canopy` (thatch), `barware` (the working side and tools), `decor` (seating, palms, stools, lanterns, floats, mats), `bottles`, `garnishes` (single pieces for the drinks), `garnish_bar` (fruit, syrups and juices on the working side), `glasses`; `jukebox` and `blockout` (posts where the totems go) are stand-ins. Retired: `bar`, `round_bar`, `totem`, `palm` |
 | `textures/` | The tiling pictures every bar colour comes from (bamboo, thatch, planks, weave, carved wood, koa, glaze, coconut, rope, tapa) |
 | `tools/` | Blender build scripts and checks (Godot ignores this folder) |
 | `fonts/` | Kavoon (titles) and Fredoka (text), both SIL OFL, licences beside them |
@@ -51,7 +52,10 @@ B="/c/Program Files/Blender Foundation/Blender 4.3/blender.exe"
 G="/c/Program Files (x86)/Steam/steamapps/common/Godot Engine/godot.windows.opt.tools.64.exe"
 "$B" -b --factory-startup --python tools/make_textures.py     # paint textures/*.png
 "$B" -b --factory-startup --python tools/make_round_textures.py   # brass and the dusk sea
-"$B" -b --factory-startup --python tools/make_bottle_atlas.py     # every bottle's label and liquid in one picture
+"$B" -b --factory-startup --python tools/make_food_texture.py     # fruit, leaves and spices (textures/food.png)
+"$B" -b --factory-startup --python tools/bake_bottles.py          # every bottle's picture, rendered from real glass models (GPU, 10 min); then build_bottles.py
+"$B" -b --factory-startup --python tools/build_garnishes.py       # the pieces that go on drinks; build_garnish_bar.py: the tray, the board, the back bar
+"$B" -b --factory-startup --python tools/render_ingredients.py    # the cards' ingredient pictures, one sheet (GPU, 5 min)
 "$B" -b --factory-startup --python tools/make_room_textures.py    # leaves, wicker, cushion cloth, glow, the sheet of small pictures
 "$B" -b --factory-startup --python tools/build_tiki_room.py       # the same for build_canopy, build_barware, build_decor,
                                    # build_bottles, build_jukebox. Sizes they share: tools/room_shapes.py
@@ -72,6 +76,8 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
 
 - `tests/save.gd`: 32 checks of saving and joining lists (starters, both sides edited, deletions, failed load, the first
   version's files, two accounts on one browser, damage). Run it after any change to `drink_book.gd` or `account_link.gd`.
+- `tests/ingredients.gd`: about 430 ingredient names and the picture each must get. Run it after any change to `ingredient_match.gd`.
+- `tests/cards.gd`: stills of the starters' cards and an awkward made-up drink (scratch list).
 - `tests/views.gd`: the room from round the bar, above, behind the counter and at a booth, with costs (scratch list).
 - `tests/taps.gd`: taps in a real window (every drink of a full counter, odd finger numbers, mouse, wobble, drags, pinch).
   Run it at 390x844, 844x390 and 1600x900 after any change to the input or picking code.

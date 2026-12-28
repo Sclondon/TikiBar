@@ -28,6 +28,7 @@ func _init() -> void:
 	add_child(outside)
 	_fixed("canopy")
 	_barware = _fixed("barware")
+	_fixed("garnish_bar")
 	_furnish()
 	_blockout()
 	_jukebox()
