@@ -134,7 +134,9 @@ func _look(v: Dictionary) -> void:
 	env.ambient_light_energy = v["ambient"]
 	env.tonemap_exposure = v["exposure"]
 	Looks.named("bits_glow").albedo_color = v["lanterns"]
-	Looks.named("glow_panel").albedo_color = v["shelf"]
+	var shelf: Color = v["shelf"]
+	Looks.named("glow_panel").albedo_color = shelf
+	Looks.named("bottles").emission = Color(shelf.r / 0.86, shelf.g * 0.82 / 0.70, shelf.b * 0.54 / 0.50)  # that panel shines through the bottles before it
 	Looks.named("pool").albedo_color.a = v["pools"]
 	Looks.named("veil").albedo_color = Color(v["veil"], Looks.named("veil").albedo_color.a)
 	Looks.set_glow(v["glow"])

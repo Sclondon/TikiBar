@@ -54,7 +54,8 @@ The words it knows are in `scripts/drink_dress.gd` (`_read_ice`, `_read_bits`), 
 | `scripts/orbit_cam.gd` | Goes round the bar, pinch / wheel, glides to a drink, overview that fits the screen's shape |
 | `scripts/ui/` | `hud.gd` (screen layout), `drink_card.gd` (card: view and edit), `tiki_button.gd`, `tiki_icon.gd` (drawn symbols), `tiki_style.gd` (colours, fonts) |
 | `scripts/dev_panel.gd` | Testing knobs |
-| `models/` | From Blender, each with a `tools/<name>.blend`: `tiki_room` (shell, counter, back bar), `canopy` (thatch), `barware` (the working side and tools), `decor` (seating, palms, stools, lanterns, floats, mats), `bottles`, `glasses`; `totem_a..d`, `jukebox_carved`; `outside_sea`, `outside_reef`, `windows` (glass and daylight), `fish_a/b`, `holo_*`. Retired: `bar`, `round_bar`, `totem`, `palm`, `jukebox`, `blockout` |
+| `scripts/ingredient_match.gd`, `ui/ingredient_icon.gd` | The small picture beside each ingredient: finds it from the user's own words (a word list, never changes them) in `textures/ingredients.png`; `ingredient_cells.gd` is written by the render script |
+| `models/` | From Blender, each with a `tools/<name>.blend`: `tiki_room` (shell, counter, back bar), `canopy` (thatch), `barware` (the working side and tools), `decor` (seating, palms, stools, lanterns, floats, mats), `bottles`, `garnish_bar` (fruit, syrups and juices on the working side); `totem_a..d`, `jukebox_carved`; `outside_sea`, `outside_reef`, `windows` (glass and daylight), `fish_a/b`, `holo_*`. Retired: `bar`, `round_bar`, `totem`, `palm`, `jukebox`, `blockout` |
 | `textures/` | The tiling pictures every bar colour comes from (bamboo, thatch, planks, weave, carved wood, koa, glaze, coconut, rope, tapa) |
 | `tools/` | Blender build scripts and checks (Godot ignores this folder) |
 | `scripts/drink_models.gd`, `scripts/drink_shelf.gd` | The pieces of a drink and what they are made of; the counter's drinks melted into a few draws a quarter |
@@ -72,7 +73,10 @@ B="/c/Program Files/Blender Foundation/Blender 4.3/blender.exe"
 G="/c/Program Files (x86)/Steam/steamapps/common/Godot Engine/godot.windows.opt.tools.64.exe"
 "$B" -b --factory-startup --python tools/make_textures.py     # paint textures/*.png
 "$B" -b --factory-startup --python tools/make_round_textures.py   # brass and the dusk sea
-"$B" -b --factory-startup --python tools/make_bottle_atlas.py     # every bottle's label and liquid in one picture
+"$B" -b --factory-startup --python tools/make_food_texture.py     # fruit, leaves and spices (textures/food.png)
+"$B" -b --factory-startup --python tools/bake_bottles.py          # every bottle's picture, rendered from real glass models (GPU, 10 min); then build_bottles.py
+"$B" -b --factory-startup --python tools/build_garnishes.py       # the pieces that go on drinks; build_garnish_bar.py: the tray, the board, the back bar
+"$B" -b --factory-startup --python tools/render_ingredients.py    # the cards' ingredient pictures, one sheet (GPU, 5 min)
 "$B" -b --factory-startup --python tools/make_room_textures.py    # leaves, wicker, cushion cloth, glow, the sheet of small pictures
 "$B" -b --factory-startup --python tools/build_tiki_room.py       # the same for build_canopy, build_barware, build_decor,
                                    # build_bottles, build_jukebox. Sizes they share: tools/room_shapes.py
@@ -98,8 +102,11 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
 
 ## Tests
 
-- `tests/save.gd`: 57 checks of saving and joining lists (starters, both sides edited, deletions, failed load, the first
+- `tests/costs.gd`: what each thing in the opening view costs.
+- `tests/save.gd`: 58 checks of saving and joining lists (starters, both sides edited, deletions, failed load, the first
   version's files, two accounts on one browser, damage, unknown glasses and fields) and of reading a drink's words. Run it after any change to `drink_book.gd` or `account_link.gd`.
+- `tests/ingredients.gd`: about 430 ingredient names and the picture each must get. Run it after any change to `ingredient_match.gd`.
+- `tests/cards.gd`: stills of the starters' cards and an awkward made-up drink (scratch list).
 - `tests/views.gd`: the room from round the bar, above, behind the counter and at a booth, with costs (scratch list).
 - `tests/moods.gd`: stills and costs of every mood (scratch list). `tests/mood_cycle.gd`: round all the moods five times, one
   of them hurried, with the music on: nothing the game holds may grow.

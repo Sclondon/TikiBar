@@ -440,6 +440,6 @@ for name, f in PICS.items():
     X, Y = grid(w * U * 2, h * U * 2)
     out = f(X, Y)
     sheet[r * U:(r + h) * U, c * U:(c + w) * U] = shrink(np.clip(out, 0, 1))
-missing = [n for n in CELLS if n not in PICS and not n.startswith("bottle_")]
+missing = [n for n in CELLS if n not in PICS and not n.startswith("bottle_") and n not in ("passion_long", "coconut_skin", "coconut_face")]
 print("PAINTED", len(PICS), "MISSING", missing)
 save(PATH, sheet)

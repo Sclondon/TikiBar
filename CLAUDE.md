@@ -40,7 +40,7 @@ Claude's arrangement for the last three (our pick, **not yet approved**; the num
   what is behind the camera is not drawn). Small things share one sheet, `textures/bits.png` (cells in `tools/bits_sheet.py`).
   Lamp light on the floor and tables is an added picture (`pool`), not real lights.
 - Retired in place, out of the web export: `round_bar`, `totem`, `palm`, `blockout`, `jukebox` (the carved totems and jukebox replaced them).
-- Budget (Claude's pick, told to the orchestrator): about 130 draws in view, game file under 14 MB.
+- Budget: see The joined room.
 
 ## The moods (2026-12-28, branch `moods`, not live)
 
@@ -83,8 +83,55 @@ not theirs**, and nobody has listened to the music.
 - Mood and sound choice: `user://bar_room.cfg`, never the cocktails file. Tests set `main.moods.keep_in = ""`.
 - **Always-on buttons come from one picture** (`textures/buttons.png`, `tools/bake_buttons.gd`): drawn as shapes each cost
   over 20 draws a frame. The card's own buttons still are (an open card is about 210 draws in all, as before the moods).
-- Cost, phone shape, opening view: 99 to 101 draws, 300k triangles (331k in the deep sea). Game file 13.5 MB. Turning off
-  shadow meshes, detail levels and tangents in the models' imports saved 3 MB of it; new models want the same.
+- Turning off shadow meshes, detail levels and tangents in the models' imports saved 3 MB; new models want the same.
+
+## The glasses and what stands in them (2026-12-28, in branch `next`, not live)
+
+The user's words, through the orchestrator (2026-12-28): "Lets make high quality tiki theme cocktail glasses and classic
+cocktail glasses as well"; then "Sure lets do accessories, ice, garnishes,umbrellas, frozen drinks". **Everything else here
+is our pick**, and they have not seen it yet: which vessels, every design, the word rules, the limits, the colours.
+
+- **26 vessels**, by the names they are saved under (never rename one; the first six are the first version's). Tiki:
+  tiki_mug, long_face_mug, barrel_mug, bamboo_mug, coconut, pineapple_mug, puffer_mug, parrot_mug, conch_shell, volcano_bowl.
+  Classic: rocks (cut), highball, collins, coupe, martini, nick_nora, margarita, hurricane, flute, wine, snifter, sour,
+  pilsner, shot, julep_cup, mule_mug. Original designs, no real bar's mugs.
+- **How a mug is made**: `tools/mug_designs.py` presses it in a block of clay cells (`sculpt.py`; faces are carved on a sheet
+  with the totems' `carve.py`), `build_mugs.py` takes a light mesh off it and asks the clay for every pixel's facing, colour
+  and depth, so nothing is baked with rays. One sheet for all ten; roughness is in the picture's alpha. Run `make <name>` for
+  each changed mug (cached in `tools/_mugs/`, not in git: a fresh checkout must make all ten first), then `join`, then
+  `build_classics.py`, which also makes every drink's liquid and writes `glass_kinds.gd` (places and symbols).
+- **Every piece has a light twin** (`<name>_lo`). `drink_shelf.gd` melts the counter's drinks into a few meshes for each quarter
+  of the ring; only the drink off the counter is a model of its own, in full detail (`main.gd`, `_take_off` / `_put_back`).
+- **Dressing** (`drink_dress.gd`): with no `dress` field a drink reads its own method and garnish ("strain over fresh ice" is
+  ice, "shake with ice, strain" is none), and nothing is saved. A choice in the editor saves `dress: {ice, bits, umbrella}`,
+  which then wins, even empty; the sparkles erase it. Limits so it is never a pile: 2 on the lip, 2 or 3 leaning, 2 lying on
+  the drink, fewer in small glasses. `tests/glasses.gd --do=fit` checks nothing in a clear glass comes through it.
+- **While editing**, the drink over the card follows every choice (`DrinkCard.tried`), typed words when their field is left;
+  cancel puts it back. A new drink floats over the place it will get.
+- **Decision: two more small shaders** (Claude's pick). `drink_glass`: glass must fade face on and be bright and solid at its
+  edges, which depends on the angle it is seen from and a standard material cannot do. `drink_sheen`: drink, slush, ice, metal, paper and
+  plastic in one material, so a whole quarter's drinks are one draw; its UV says what each corner is (list in
+  `build_classics.py`). Both read one small painted picture of the room (`drink_shine.png`) instead of adding up the lamps, which costs a
+  phone less than the lit see-through material they replaced; `main.gd` tells them the lamps' light, so moods tint them.
+- **The editor's rows** (`symbol_strip.gd`) are drawn once into a picture: as shapes an open editor was 1,050 draws, now about 250.
+- An unknown glass or field from a newer version is drawn as a rocks glass or ignored, but **kept in the save**. The first live version
+  turns unknown glasses to `rocks` and drops unknown fields without changing `edited`; `merge` mends that from a device
+  that still has the full copy (`_worn_down`). A device that never had it cannot.
+
+## The joined room (branch `next`: moods, glasses, ingredients)
+
+- Costs at 390x844, 2026-12-28: six drinks 87 to 89 draws and 272k to 283k triangles by mood (deep sea dearest); 56 dressed
+  drinks up to 117 draws and 338k. Game file 16.5 MB. **Aim (ours): under 320k in the opening view, file under 20 MB.**
+  `tests/costs.gd` lists what each thing in the opening view costs.
+- What was thinned because the camera never comes near it: parts named in `light={...}` in the build scripts' `S.export` (the .blend
+  keeps them whole), shelf bottles 12 sides instead of 16, the reef in four quarters, and the bay of bottles behind the
+  tower is not drawn. The totems' picture is imported at 1024 (`process/size_limit`), and the tiling pictures with
+  `rdo_quality_loss=3`. `glaze`, `tapa` and `weave` are left out of the web export: nothing in the room uses them (put one back in
+  `export_presets.cfg` before using it).
+- Bottles are lit by the panel behind them: `moods.gd` gives them its colour. Bottles, fruit and leaves have the same kind of material on
+  purpose: every different kind is several programs for the browser to compile, and that is nearly all of the first load
+  (126 programs; desktop Chrome on this PC: about 30 s the first time, 3 s after; the live version 26 s and 78 programs).
+- A model whose name ends in `_wheel` vanishes on import (Godot makes it a vehicle's wheel): keep `nodes/use_name_suffixes=false`.
 
 ## The round bar (built 2026-12-26, live 2026-12-27, layout stage)
 
@@ -107,7 +154,7 @@ Claude's picks for it (sizes, totems and drink rows are replaced by the finished
 - With a card open, the chosen drink floats out over the counter's edge above (phone) or beside (wide) the card, the
   lamps drop back, and a drag turns it instead of the bar. It is the bar's own model, not a second view in the card:
   no extra viewport to draw.
-- 28 bottle kinds (the asked-for ones, plus a second dasher bottle); 72 bottles on three shelves, opaque and painted
+- 32 bottle kinds (28 at first); 84 bottles on three shelves, opaque and painted
   (liquid, clear glass above it, label, cap in one picture), not see-through: 72 clear bottles would not sort and
   would cost a phone too much.
 - A concept picture (`art/concept/`, not in git; its look approved 2026-12-28) shows the jukebox on the floor by the wall instead;
@@ -133,19 +180,20 @@ How it is put together:
 
 - Seeding a first visit with six classics (Mai Tai, Zombie, Painkiller, Jungle Bird, Navy Grog, Daiquiri), specs
   from the usual published versions, ratings and notes left empty for the user.
-- Which glass each seed sits in, the six glass kinds, the ten liquid colours, the 56 places, glasses at about 2x
+- Which glass each seed sits in, the ten liquid colours, the 56 places, glasses at about 2x
   life size (models 1.5x, `glass_scale` 1.3) so they read on a phone.
 - Woven walls, plank floor, bamboo front, koa tops, tapa cloth, warm lamp light with a faint teal fill.
 - Fonts Kavoon (names) and Fredoka (text), both OFL.
 - Data format (`user://cocktails.json`): `{version: 2, deleted: {id: edited}, drinks: [{id, name, glass, colour "#rrggbb",
-  ingredients [{amount, item}], method, garnish, notes, rating 0-5, edited}]}`. Amounts are free text ("3/4 oz", "6 drops").
+  ingredients [{amount, item}], method, garnish, notes, rating 0-5, edited, dress?}]}`. Amounts are free text ("3/4 oz", "6 drops").
 
 ## UI concept (made before building, as the user asks for game UI)
 
 A cream menu card in a lashed bamboo frame (drawn in code, `drink_card.gd`), round carved-coaster buttons (koa disc,
 bamboo-gold rim, cream symbol; `tiki_button.gd`), one hibiscus-coral button for add and for confirming. Symbols
 instead of words everywhere: section marks are a jigger (ingredients), a shaker (method), a lime wheel (garnish) and
-a note (notes); buttons are pencil, bin, tick, cross, plus; glasses are picked by their silhouettes. The only words on
+a note (notes); buttons are pencil, bin, tick, cross, plus; glasses, ice and garnishes are picked by symbols traced from
+their own models, in rows that slide sideways (chosen = pale with a coral ring). The only words on
 screen are the drinks' own text and two field hints ("Name", "1 oz"). Palette in `tiki_style.gd`: teak, koa, bamboo
 gold, cream paper, ink brown, hibiscus coral, lagoon teal (amounts), star amber. Phone: the card is a bottom sheet
 (60% of the height) and the camera puts the drink above it; wide screens: the card sits on the right and the drink
@@ -156,11 +204,10 @@ on the left.
 - Models are Blender scripts (`tools/build_*.py`, shared `tools/tiki_shapes.py`), saved as
   editable .blend with every part separate, then joined one mesh per material for the .glb (about 14 draws for the
   round room). UVs are laid in the scripts (round and along poles, flat per face elsewhere).
-- All colour is in the tiling pictures in `textures/` (painted by `tools/make_textures.py`); no custom shaders but the two of the moods.
-  Godot draws everything with StandardMaterial3D: the imported ones, one shared glass material, one liquid material
-  per colour, one unshaded material for the lantern glass.
-- Pictures are imported as Basis Universal (`compress/mode=4` in `textures/*.import`): the web file is 7.5 MB instead of
-  17 MB and looks the same. New pictures need that setting too, with mipmaps on; the default is neither.
+- All colour is in the tiling pictures in `textures/` (painted by `tools/make_textures.py`); custom shaders only where a
+  standard material cannot do it: two for the moods, two for the drinks (see their sections).
+- Pictures are imported as Basis Universal (`compress/mode=4` in `textures/*.import`): less than half the size and
+  it looks the same. New pictures need that setting too, with mipmaps on; the default is neither.
 - After any model change: `inside_out.py` and `look.py` from
   four sides and the top.
 - Bamboo poles get a node bulge every 0.35 m and the picture's node ring is laid on each bulge.
@@ -201,10 +248,10 @@ on the left.
   The bar stays put until a press has moved past the tap wobble; before that a slightly shaky tap flung it round.
 - `tests/shots.gd` reads the real save file (the user's list on this PC), so it must never write.
 
-## State (2026-12-26)
+## State (2026-12-28)
 
-First pass done: the bar, six classics, card view/edit/add/delete/rate, dev panel, web export checked in a browser.
-Not yet: the owed tests (README), a real phone. Account saving and the cart were added
+**Live: the round bar of 2026-12-27.** Not live: branch `next`, which joins the finished room, moods, glasses and dressing, and ingredients;
+its export was run in Chrome and WebKit on this PC, never yet on a real phone. Still owed: README. Account saving and the cart were added
 the same day (tested with `tests/save.gd` and in a browser with a stand-in account; no real signed-in save checked yet).
 The round bar went live on 2026-12-27, stand-ins and all: the user saw its pictures and said "push".
 The layout and the concept picture were approved the next day (see The finished room).

@@ -37,18 +37,22 @@ static func named(id: String) -> StandardMaterial3D:
 				m.albedo_texture = load("res://textures/bottles.png")
 				m.roughness = 0.12
 				m.metallic_specular = 0.7
-				m.emission_enabled = true  # the liquid alone glows a little, as if the shelf were lit from behind
+				m.emission_enabled = true  # what the lit panel behind the shelf sends through glass and drink, in the panel's colour
+				m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+				m.emission = Color(1.0, 0.82, 0.54)
 				m.emission_texture = load("res://textures/bottles_glow.png")
-				m.emission_energy_multiplier = 0.3
+				m.emission_energy_multiplier = 0.85
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED  # not needed, but so bottles, fruit and leaves are one program to compile
 			"food", "food_leaf":  # fruit, leaves and spices; leaves and petals are single skins, drawn from both sides
 				m.albedo_texture = load("res://textures/food.png")
 				m.roughness = 0.34 if id == "food" else 0.5
 				m.metallic_specular = 0.45
 				m.emission_enabled = true  # light coming through the flesh and leaves
+				m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+				m.emission = Color.WHITE
 				m.emission_texture = m.albedo_texture
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
 				m.emission_energy_multiplier = 0.16
-				if id == "food_leaf":
-					m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			"bone":
 				m.albedo_color = Color(0.93, 0.87, 0.74)
 				m.roughness = 0.6

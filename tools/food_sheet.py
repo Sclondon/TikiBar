@@ -19,3 +19,5 @@ BOTTLES = ["syrup_simple", "syrup_demerara", "syrup_grenadine", "syrup_orgeat", 
            "bitters", "bitters_orange"]
 for _i, _n in enumerate(BOTTLES):
     CELLS["bottle_" + _n] = (_i, 6, 1, 2)
+for _new, _old in (("passion_long", "passion_skin"), ("coconut_skin", "coconut_husk"), ("coconut_face", "coconut_meat")):
+    CELLS[_new] = CELLS[_old]

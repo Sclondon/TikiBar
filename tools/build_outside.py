@@ -8,7 +8,7 @@
 # (textures/outside_bits.png: dark foot, light top). Point colours are numbers for that shader: red = how much it heaves
 # with the sea, green = how much it sways, blue = when, alpha = how clear of haze it is.
 # The sea and the reef's floor rise away from the room like a dish, so the horizon shows a third of the way up a porthole.
-import bpy, math, os, random, sys
+import bpy, bmesh, math, os, random, sys
 from mathutils import Vector, Matrix, noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -327,7 +327,20 @@ for i in range(54):   # the garden near the glass: low in the picture, taller to
         sponges(a, r, t * 1.1, 13 if i % 2 else 8)
     else:
         weed(a, r, t * 1.5)
-reef = s.make("reef")
+whole = s.make("reef")
+reef = []  # in four quarters round the room, so what is behind the camera is not drawn
+for k in range(4):
+    o = whole.copy()
+    o.data = whole.data.copy()
+    o.name = o.data.name = "reef_%d" % k
+    bpy.context.scene.collection.objects.link(o)
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if int((math.atan2(f.calc_center_median().x, -f.calc_center_median().y) / TAU + 1.125) % 1 * 4) != k], context="FACES")
+    bm.to_mesh(o.data)
+    bm.free()
+    reef.append(o)
+bpy.data.objects.remove(whole, do_unlink=True)
 shafts = []
 for which in range(2):
     s = Part()
@@ -339,7 +352,7 @@ for which in range(2):
         foot, top = at(a, r, 1.2) + side * lean, at(a, r, 8.5) - side * lean
         s.grid([[s.p(p + side * x * k, ((x + 1) / 2, v), (0, 0, 0, 1)) for x in (-1, 1)] for p, k, v in ((foot, w * 2.2, 0), (top, w, 1))])
     shafts.append(s.make("shafts_" + "ab"[which]))
-export("outside_reef", [sky("sky_reef"), reef] + shafts)
+export("outside_reef", [sky("sky_reef")] + reef + shafts)
 
 # ------------------------------------------------------------------ the portholes' glass and the daylight they let in
 g, d = Part(), Part()

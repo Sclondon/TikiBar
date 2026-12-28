@@ -19,6 +19,7 @@ var lamps: Array[OmniLight3D] = []  # the lantern lights and the light over the 
 
 var _model: Node3D
 var _barware: Node3D
+var _bays: Array[MeshInstance3D] = []  # the tower's bottles, a bay each
 
 
 func _init() -> void:
@@ -34,6 +35,7 @@ func _init() -> void:
 	for n in _fixed("canopy").find_children("*", "MeshInstance3D", true, false):
 		(n as MeshInstance3D).layers = CANOPY_LAYER
 	_barware = _fixed("barware")
+	_fixed("garnish_bar")
 	_furnish()
 	_totems()
 	_jukebox()
@@ -176,7 +178,7 @@ func _bottles() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
 	var deck: Array = []
-	var items := []
+	var bays := [[], [], [], []]
 	for shelf in places("bottles_"):
 		var r := shelf.origin.x
 		for bay in 4:
@@ -192,18 +194,33 @@ func _bottles() -> void:
 				a += rng.randf_range(-0.012, 0.012)
 				var b := Basis(Vector3.UP, a + rng.randf_range(-0.25, 0.25)).scaled(Vector3.ONE * BOTTLE_SCALE)
 				var kind := kinds[deck.pop_back()] as MeshInstance3D
-				items.append([kind, Transform3D(b, Vector3(sin(a) * r, shelf.origin.y, cos(a) * r))])
+				(bays[bay] as Array).append([kind, Transform3D(b, Vector3(sin(a) * r, shelf.origin.y, cos(a) * r))])
+	var items := []
 	for n in 4:  # the bartender's speed rails
 		var rail := _barware.find_child("rail_%d" % n, true, false) as Node3D
 		for i in 6:
 			var kind := kinds[(n * 6 + i * 5) % kinds.size()] as MeshInstance3D
 			var b := Basis(Vector3.UP, rng.randf_range(-0.3, 0.3))
 			items.append([kind, rail.transform * Transform3D(b, Vector3((i - 2.5) * 0.105, 0, 0))])
-	var m := Looks.melt(items)
-	m.name = "bottles"
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
+	for i in 5:
+		var m := Looks.melt(bays[i] if i < 4 else items)
+		m.name = "bottles_%d" % i
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		if i < 4:
+			_bays.append(m)
 	lib.free()
+
+
+## The bay of bottles straight behind the lit tower is never seen from outside the ring, so it is not drawn.
+func _process(_delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var from := atan2(cam.global_position.x, cam.global_position.z)
+	var outside_ring := Vector2(cam.global_position.x, cam.global_position.z).length() > 2.4
+	for i in _bays.size():
+		_bays[i].visible = not outside_ring or absf(wrapf(i * TAU / 4 - from, -PI, PI)) < deg_to_rad(158.0)
 
 
 func _lights() -> void:

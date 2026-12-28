@@ -420,7 +420,10 @@ for l, t in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
 S._new_obj("pool", bm, "pool", smooth=False)
 gather("decor_pool")
 fold(bpy.data.objects, {"brass": "brass", "shadow": "black", "bone": "paper"})
-S.export(os.path.join(HERE, "decor.blend"), os.path.join(ROOT, "models", "decor.glb"), join=False, images=False)
+S.export(os.path.join(HERE, "decor.blend"), os.path.join(ROOT, "models", "decor.glb"), join=False, images=False, light={
+    # seen from 5 m at the nearest (the camera never leaves the bar): what a phone cannot show is left out
+    "back_pad": .60, "seat_pad": .8, "rail_lash": .55, "top_rail": .7, "seat_rail": .6, "foot_rail": .6, "rachis": .5, "basket": .55, "basket_rim": .6,
+    "basket_handle": .5, "stem": .6, "hoop": .55, "drum_rope": .5, "eye": .4, "puffer": .8, "coil": .6, "mat_edge": .6, "net": .7, "float_knot": .6})
 for e in bpy.data.objects:
     if e.name.startswith("decor_"):
         print("TRIS", e.name, sum(len(p.vertices) - 2 for c in e.children for p in c.data.polygons))

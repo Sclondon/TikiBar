@@ -10,7 +10,9 @@ func _ready() -> void:
 	var lib := (load("res://models/outside_reef.glb") as PackedScene).instantiate()
 	var haze := Color("1c7cc4")
 	part(lib, "sky_reef", solid("sky_reef", {"drift": Vector2(0.0008, 0)}))
-	part(lib, "reef", solid("outside_bits", {"haze": haze, "tint": Color("c4e2f2"), "sway": 0.13, "pace": 1.0}))
+	var reef := solid("outside_bits", {"haze": haze, "tint": Color("c4e2f2"), "sway": 0.13, "pace": 1.0})
+	for i in 4:
+		part(lib, "reef_%d" % i, reef)
 	for id: String in ["a", "b"]:
 		var m := light("shaft", Color(1, 1, 1, 0.4))
 		_shafts.append(m)

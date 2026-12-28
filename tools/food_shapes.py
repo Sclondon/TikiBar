@@ -10,7 +10,8 @@ TAU = math.tau
 T, R = Matrix.Translation, Matrix.Rotation
 for _n in ("food", "food_leaf"):
     S.MATS.setdefault(_n, ("food", None, 0.42, 1, 0))
-FRUIT = {"lime": (0.0255, 1.10), "lemon": (0.028, 1.22), "orange": (0.037, 0.98), "grapefruit": (0.050, 0.94)}   # radius, length against width
+FRUIT = {"lime": (0.0255, 1.10), "lemon": (0.028, 1.22), "orange": (0.037, 0.98), "grapefruit": (0.050, 0.94),
+         "passion": (0.031, 1.06), "coconut": (0.058, 1.06)}   # radius, length against width
 
 
 def cuv(cell, x, y):
@@ -428,7 +429,7 @@ def cherry(name, k=1, matrix=None, stem=True):
         if i > m * 0.72:
             z -= 0.0042 * ((i / m - 0.72) / 0.28) ** 2
         prof.append((r * math.sin(a) if 0 < i < m else 0.0, z))
-    parts = [lathe("b", prof, lambda u, i: cuv("cherry", u, i / m), k, 16)]
+    parts = [lathe("b", prof, lambda u, i: cuv("cherry", u, i / m), k, 16, crisp=0)]
     if stem:
         z = prof[-1][1] - 0.0008
         parts.append(tube("s", [(0, 0, z), (0.0006, 0, z + 0.008), (0.003, 0.0005, z + 0.017), (0.007, 0.001, z + 0.026), (0.0125, 0.001, z + 0.034), (0.0145, 0.001, z + 0.0365)],
@@ -583,3 +584,37 @@ def grated_nutmeg(name, k=1, matrix=None, count=110, reach=0.017):
         for j in range(4):
             M.f([base[j], base[(j + 1) % 4], tip], [cuv("nutmeg", u, v), cuv("nutmeg", u + 0.1, v), cuv("nutmeg", u, v + 0.1)])
     return M.done(name, matrix, closed=False, crisp=0)
+
+
+# ---------------------------------------------------------------- whole things for the bar and the pictures
+
+def pineapple(name, k=1, matrix=None, tall=0.135, r=0.056):
+    """A whole pineapple standing on its foot, crown and all (two skins: the body, and the leaves as food_leaf)."""
+    n, m = int(18 * k), int(9 * k)
+    prof = []
+    for i in range(m + 1):
+        t = i / m
+        prof.append((r * (math.sin(math.pi * (0.13 + 0.75 * t)) ** 0.55) * (1 - 0.10 * t) if 0 < i < m else 0.0, tall * t if i < m else tall * 0.985))
+    prof[0] = (0.0, 0.0)
+    prof.insert(1, (r * 0.62, 0.0))
+    top = len(prof) - 1
+    body = lathe("b", prof, lambda u, i: cuv("pine_skin", (u * 2) % 1.0001 if (u * 2) <= 1 else u * 2 - 1, i / top), k, 18, crisp=60)
+    M = Mesh()
+    rnd = random.Random(5)
+    for ring, (count, lean, length, bend) in enumerate(((8, 0.85, 0.075, 0.9), (7, 0.55, 0.095, 0.7), (5, 0.25, 0.11, 0.45), (3, 0.08, 0.105, 0.2))):
+        for i in range(count):
+            a = TAU * (i + 0.5 * ring) / count + rnd.uniform(-0.15, 0.15)
+            m4 = T((0, 0, tall * 0.96 + ring * 0.006)) @ R(a, 4, "Z") @ T((0, -0.008 + ring * 0.002, 0)) @ R(lean, 4, "X")
+            blade(M, length * rnd.uniform(0.9, 1.1), 0.020, bend, "pine_leaf", m4, rows=int(4 * k), fold=0.4)
+    crown = M.done("c", None, mat="food_leaf", closed=False, crisp=0)
+    if matrix is not None:
+        body.data.transform(matrix)
+        crown.data.transform(matrix)
+    body.name, crown.name = name, name + "_crown"
+    return [body, crown]
+
+
+def bowl(name, r=0.13, high=0.07, k=1, matrix=None):
+    """A turned wooden bowl, hollow."""
+    prof = [(0, 0), (r * 0.42, 0), (r * 0.45, 0.006), (r * 0.80, high * 0.45), (r * 0.98, high * 0.92), (r, high), (r * 0.95, high), (r * 0.74, high * 0.45), (r * 0.40, 0.014), (0, 0.012)]
+    return lathe(name, prof, lambda u, i: cuv("bowl_wood", (u * 3) % 1.0001 if u < 1 else 1.0, (0.02, 0.05, 0.1, 0.4, 0.92, 0.98, 0.98, 0.35, 0.1, 0.02)[i]), k, 20, matrix=matrix, crisp=50)

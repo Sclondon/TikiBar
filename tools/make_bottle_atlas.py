@@ -1,3 +1,6 @@
+# RETIRED 2026-12-28: tools/bake_bottles.py paints these pictures now, from real glass models. Kept only to look back at; it no longer
+# fits bottle_kinds.py, so do not run it.
+raise SystemExit("retired: use tools/bake_bottles.py")
 # Paints every bottle into one picture, a cell each (bottle_kinds.py): liquid, clear glass above it, cap, label.
 #   blender -b --factory-startup --python tools/make_bottle_atlas.py
 # Writes textures/bottles.png (2048) and textures/bottles_glow.png (1024: the liquid alone, for the lit-shelf glow).

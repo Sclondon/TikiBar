@@ -312,11 +312,29 @@ def join_by_material(keep=()):
         objs[0].name = "m_" + name
 
 
-def export(blend_path, glb_path, join=True, keep=(), images=True):
+def lighten(shares):
+    """Thins parts out for the game: shares = {start of a part's name: the share of its triangles to keep}."""
+    for o in list(bpy.data.objects):
+        if o.type != "MESH":
+            continue
+        k = max((n for n in shares if o.name.startswith(n)), key=len, default=None)
+        if k is None:
+            continue
+        o.data = o.data.copy()
+        bpy.context.view_layer.objects.active = o
+        m = o.modifiers.new("light", "DECIMATE")
+        m.ratio = shares[k]
+        m.use_collapse_triangulate = True
+        bpy.ops.object.modifier_apply(modifier="light")
+
+
+def export(blend_path, glb_path, join=True, keep=(), images=True, light=None):
     """Saves the .blend with every part separate (to edit), then joins parts by material for the .glb.
     images=False leaves the pictures out: the game gives each material its look by name (scripts/looks.gd), so models
     share one copy of every picture."""
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    if light:  # (the .blend keeps the full parts)
+        lighten(light)
     if join:
         join_by_material(keep)
     bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB", export_apply=True, export_yup=True,

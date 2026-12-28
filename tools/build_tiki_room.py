@@ -178,4 +178,5 @@ S.empty("place_jukebox", (0, 0, LID))
 for k in range(4):
     mark("lamp_%d" % k, TAU * k / 4, 5.0, 4.3)
 
-S.export(os.path.join(HERE, "tiki_room.blend"), os.path.join(ROOT, "models", "tiki_room.glb"), images=False)
+S.export(os.path.join(HERE, "tiki_room.blend"), os.path.join(ROOT, "models", "tiki_room.glb"), images=False,
+         light={"porthole_rim": .55, "porthole_bolt": .5, "wall_rail": .6, "bar_post": .75})  # all across the room from the camera
