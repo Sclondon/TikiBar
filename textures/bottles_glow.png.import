@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://blqk02yht13uy"
-path.s3tc="res://.godot/imported/bottles_glow.png-3cba2289a5da0714b2836781f9b76be5.s3tc.ctex"
-path.etc2="res://.godot/imported/bottles_glow.png-3cba2289a5da0714b2836781f9b76be5.etc2.ctex"
+path="res://.godot/imported/bottles_glow.png-3cba2289a5da0714b2836781f9b76be5.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://textures/bottles_glow.png"
-dest_files=["res://.godot/imported/bottles_glow.png-3cba2289a5da0714b2836781f9b76be5.s3tc.ctex", "res://.godot/imported/bottles_glow.png-3cba2289a5da0714b2836781f9b76be5.etc2.ctex"]
+dest_files=["res://.godot/imported/bottles_glow.png-3cba2289a5da0714b2836781f9b76be5.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=4
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

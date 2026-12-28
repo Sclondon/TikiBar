@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cu4lx60gla0uv"
-path.s3tc="res://.godot/imported/weave.png-aae454b9dad3171208edf2d41a477532.s3tc.ctex"
-path.etc2="res://.godot/imported/weave.png-aae454b9dad3171208edf2d41a477532.etc2.ctex"
+path="res://.godot/imported/weave.png-aae454b9dad3171208edf2d41a477532.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://textures/weave.png"
-dest_files=["res://.godot/imported/weave.png-aae454b9dad3171208edf2d41a477532.s3tc.ctex", "res://.godot/imported/weave.png-aae454b9dad3171208edf2d41a477532.etc2.ctex"]
+dest_files=["res://.godot/imported/weave.png-aae454b9dad3171208edf2d41a477532.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=4
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

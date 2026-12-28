@@ -11,7 +11,7 @@ Read `README.md` first (controls, layout, commands, tests owed). Placeholder nam
 - Published 2026-12-26 on their "Push": public repo Sclondon/TikiBar (Pages serves `build/`), site page `/tiki-bar`. Bump `?v=` in the site's `src/pages/TikiBar/page.tsx` with each game push.
 - Stage: layout. They are still shaping it, so no test suites yet (the owed list is in the README).
 
-## The round bar (2026-12-26, branch `round-bar`, layout stage)
+## The round bar (built 2026-12-26, live 2026-12-27, layout stage)
 
 The user's words (through the orchestrator): "We'll need bottles for all the different types of alcohol to put on the
 shelves, we need port hole windows that we can put different scenes in the window, and a hologram jukebox projector to
@@ -35,7 +35,7 @@ Claude's picks for it (change freely):
 - 28 bottle kinds (the asked-for ones, plus a second dasher bottle); 72 bottles on three shelves, opaque and painted
   (liquid, clear glass above it, label, cap in one picture), not see-through: 72 clear bottles would not sort and
   would cost a phone too much.
-- A concept picture (not approved by the user as of this branch) shows the jukebox on the floor by the wall instead;
+- A concept picture (`art/concept/`, not in git; not approved by the user) shows the jukebox on the floor by the wall instead;
   from the opening view on a phone the bar would hide it there.
 - Eight portholes, real holes in the wall. The outside is dusk over the sea for now, only to have something there.
 
@@ -88,6 +88,8 @@ on the left.
 - All colour is in the tiling pictures in `textures/` (painted by `tools/make_textures.py`); no custom shaders at all.
   Godot draws everything with StandardMaterial3D: the imported ones, one shared glass material, one liquid material
   per colour, one unshaded material for the lantern glass.
+- Pictures are imported as Basis Universal (`compress/mode=4` in `textures/*.import`): the web file is 7.5 MB instead of
+  17 MB and looks the same. New pictures need that setting too, with mipmaps on; the default is neither.
 - After any model change: `inside_out.py` and `look.py` from
   four sides and the top.
 - Bamboo poles get a node bulge every 0.35 m and the picture's node ring is laid on each bulge.
@@ -118,6 +120,8 @@ on the left.
 - A prism's side faces must run against its front cap's edge order, or the inside-out check finds a third of them
   reversed (fixed in `tiki_shapes.prism`).
 - In headless Chrome the game can take over 15 s to say TIKIBAR_HELLO: wait for the message, not a time.
+- On a device with a touch screen Godot ignores the mouse here (it only turns the mouse into touches when there is no touch
+  screen), so in a browser test that pretends to be a phone, send real touches; a touch-screen laptop's mouse likely fails too.
 - `tests/shots.gd` reads the real save file (the user's list on this PC), so it must never write.
 
 ## State (2026-12-26)
@@ -125,4 +129,5 @@ on the left.
 First pass done: the bar, six classics, card view/edit/add/delete/rate, dev panel, web export checked in a browser.
 Not yet: the owed tests (README), a real phone. Account saving and the cart were added
 the same day (tested with `tests/save.gd` and in a browser with a stand-in account; no real signed-in save checked yet).
-The straight bar is what is live. The round bar is on branch `round-bar` (worktree `TikiBar-round`), not merged or pushed.
+The round bar went live on 2026-12-27, stand-ins and all: the user saw its pictures and said "push", with no comment on the
+layout or the concept picture, so neither is approved. The jukebox stayed on the tower.
