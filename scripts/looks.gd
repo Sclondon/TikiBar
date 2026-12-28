@@ -34,6 +34,15 @@ static func named(id: String) -> StandardMaterial3D:
 				m.emission_enabled = true  # the liquid alone glows a little, as if the shelf were lit from behind
 				m.emission_texture = load("res://textures/bottles_glow.png")
 				m.emission_energy_multiplier = 0.3
+			"food", "food_leaf":  # fruit, leaves and spices; leaves and petals are single skins, drawn from both sides
+				m.albedo_texture = load("res://textures/food.png")
+				m.roughness = 0.34 if id == "food" else 0.5
+				m.metallic_specular = 0.45
+				m.emission_enabled = true  # light coming through the flesh and leaves
+				m.emission_texture = m.albedo_texture
+				m.emission_energy_multiplier = 0.16
+				if id == "food_leaf":
+					m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			"bone":
 				m.albedo_color = Color(0.93, 0.87, 0.74)
 				m.roughness = 0.6
