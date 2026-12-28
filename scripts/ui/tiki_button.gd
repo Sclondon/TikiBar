@@ -2,7 +2,7 @@ class_name TikiButton
 extends BaseButton
 ## A round button drawn as a carved coaster: a bamboo-gold rim, a koa disc with growth rings, a cream symbol.
 ## kind: "wood" (the usual), "coral" (the one big add button), "paper" (a flat symbol on the card, e.g. a star),
-## "swatch" (a disc of `swatch` colour, for picking a drink's colour). `selected` rings it in coral.
+## "swatch" (a disc of `swatch` colour, for picking a drink's colour). `selected` turns it pale with a coral ring.
 
 var icon := "plus"
 var kind := "wood"
@@ -60,13 +60,21 @@ func _draw() -> void:
 		rim = TikiStyle.CORAL
 	draw_circle(c + press, r * 0.96, Color(rim, dim))
 	var disc := TikiStyle.KOA if kind == "wood" else TikiStyle.CORAL
+	if selected:
+		disc = TikiStyle.PAPER
 	if is_hovered() and not disabled:
 		disc = disc.lightened(0.1)
-	draw_circle(c + press, r * 0.82, Color(disc, dim))
+	draw_circle(c + press, r * (0.78 if selected else 0.82), Color(disc, dim))
 	for k in 3:
 		draw_arc(c + press + Vector2(s * 0.02, -s * 0.015), r * (0.3 + k * 0.17), 0.0, TAU, 32,
 			Color(disc.darkened(0.18), 0.6 * dim), max(1.0, s * 0.012), true)
 	draw_arc(c + press, r * 0.82, PI * 1.05, PI * 1.6, 16, Color(1, 1, 1, 0.18), max(1.0, s * 0.03), true)
 	var ic := icon_colour if kind == "wood" else TikiStyle.PAPER
+	if DrinkIcon.TINTS.has(icon):
+		ic = Color(DrinkIcon.TINTS[icon])
+		if selected:
+			ic = ic.darkened(0.14)
+	elif selected:
+		ic = TikiStyle.CORAL_DARK
 	TikiIcon.draw_icon(self, icon, Rect2(c + press - Vector2(r, r) * 0.52, Vector2(r, r) * 1.04), Color(ic, dim), 0.1,
 		icon_filled)

@@ -27,10 +27,11 @@ func _touch(at: Vector2, index: int, down: bool, cancel := false) -> void:
 	Input.flush_buffered_events()
 
 
-func _move(at: Vector2, index: int) -> void:
+func _move(at: Vector2, index: int, by := Vector2.ZERO) -> void:
 	var e := InputEventScreenDrag.new()
 	e.position = root.get_final_transform() * at
 	e.index = index
+	e.relative = root.get_final_transform().basis_xform(by)
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
 
@@ -78,6 +79,8 @@ func _run() -> void:
 	for i in main.max_drinks():
 		var d: Dictionary = (classics[i % classics.size()] as Dictionary).duplicate(true)
 		d["id"] = "test_%d" % i
+		d["glass"] = DrinkBook.GLASSES[i % DrinkBook.GLASSES.size()]  # every kind of vessel, with things standing out of it
+		d["garnish"] = ["umbrella, orange wheel", "mint sprig, straw", ""][i % 3]
 		full.append(d)
 	main.book.drinks.assign(full)
 	main._refresh_drinks()
@@ -169,5 +172,55 @@ func _run() -> void:
 	_touch(Vector2(60, 60), 25, false)
 	main._tap(classics[0]["id"])
 	_check("a tap never throws away a recipe being typed", main._selected == id and main.hud.card.editing)
+	await _strips(id)
 	print("DONE, %d failed" % bad)
 	quit(1 if bad else 0)
+
+
+## The editor's rows of symbols: slid sideways, tapped, and dragged up through, by fingers with odd numbers.
+func _strips(id: String) -> void:
+	var card: DrinkCard = main.hud.card
+	card.edit_drink(main.book.find(id), false)
+	await create_timer(0.6).timeout
+	var strip: SymbolStrip = card._glass_strips[1]
+	var row: Rect2 = strip.get_global_rect()
+	var px: float = main._screen_px()
+	_check("a symbol is finger-sized: %.0f page px" % (strip._px * px), strip._px * px >= 40.0 or not main.hud.is_portrait())
+	var was: String = card.drink["glass"]
+	var on := row.get_center()
+	var at: float = strip._at
+	var scrolled: int = card._scroll.scroll_vertical
+	_touch(on, -88123, true)
+	for i in 12:
+		_move(on + Vector2(-9.0 * (i + 1), 1.0), -88123, Vector2(-9, 0))
+		await process_frame
+	_touch(on + Vector2(-108, 1), -88123, false)
+	await process_frame
+	print("  slid %.0f, scrolled %d, glass %s" % [strip._at - at, card._scroll.scroll_vertical - scrolled, card.drink["glass"]])
+	_check("a sideways drag slides the row, picks nothing and leaves the card still", absf(strip._at - at) > 60.0 and card.drink["glass"] == was and card._scroll.scroll_vertical == scrolled)
+	await create_timer(0.8).timeout
+	at = strip._at
+	_touch(on, 4410, true)
+	for i in 14:
+		_move(on + Vector2(0.5, -9.0 * (i + 1)), 4410, Vector2(0, -9))
+		await process_frame
+	_touch(on + Vector2(7, -126), 4410, false)
+	await create_timer(0.3).timeout
+	print("  slid %.0f, scrolled %d, glass %s" % [strip._at - at, card._scroll.scroll_vertical - scrolled, card.drink["glass"]])
+	_check("an upward drag on a row scrolls the card and picks nothing", card._scroll.scroll_vertical > scrolled + 40 and absf(strip._at - at) < 1.0 and card.drink["glass"] == was)
+	card._scroll.scroll_vertical = 0
+	await create_timer(0.4).timeout
+	strip.bring("snifter")
+	await process_frame
+	var b: TikiButton = strip.buttons["snifter"]
+	var spot := b.get_global_rect().get_center()
+	_touch(spot, 991, true)
+	_move(spot + Vector2(4, 3), 991)
+	await process_frame
+	_touch(spot + Vector2(4, 3), 991, false)
+	await process_frame
+	_check("a slightly shaky tap picks a glass", card.drink["glass"] == "snifter" and b.selected)
+	card._pick_dress("cherry", "garnish")
+	_check("a choice of garnish is kept as made by hand", DrinkDress.by_hand(card.drink) and "cherry" in card.drink["dress"]["bits"])
+	card._pick_dress("auto", "ice")
+	_check("the sparkles give it back to its words", not DrinkDress.by_hand(card.drink))

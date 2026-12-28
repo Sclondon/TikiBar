@@ -215,6 +215,90 @@ func _run() -> void:
 	odd.book.restore_seeds()
 	check("putting the classics back keeps the other drinks", odd.book.drinks.size() == 7)
 
+	print("glasses and dressing")
+	var lib := device()
+	var all_there := true
+	for id: String in DrinkBook.GLASSES:
+		for tag in ["", "_lo", "_drink", "_drink_lo"]:
+			all_there = all_there and DrinkModels.piece(id + tag) != null
+		all_there = all_there and GlassKinds.SHAPES.has(id) and DrinkBook.shown_glass(id) == id
+		add_in(lib, id)
+	check("every one of the %d vessels has its models, its drink and its symbol" % DrinkBook.GLASSES.size(), all_there and DrinkBook.GLASSES.size() == 26)
+	lib = reopen(lib)
+	check("each is saved and read back under its own name", DrinkBook.GLASSES.all(func(id): return lib.book.drinks.any(func(d): return d["glass"] == id and d["name"] == id)))
+	check("the first six keep their names", DrinkBook.FIRST_SIX.all(func(id): return id in DrinkBook.GLASSES))
+	check("the starters are in the same glasses as ever", DrinkBook.seeds().map(func(d): return d["glass"]) == ["rocks", "highball", "coconut", "rocks", "tiki_mug", "coupe"])
+	var bits_there := true
+	for id: String in DrinkDress.GARNISH + DrinkDress.EXTRAS:
+		for tag in ["", "_lo"]:
+			for piece: String in {"salt_rim": ["crust"], "sugar_rim": ["crust"], "umbrella": ["umbrella_paper", "umbrella_stick"]}.get(id, [id]):
+				bits_there = bits_there and DrinkModels.piece(piece + tag) != null
+	check("every garnish and accessory has its models", bits_there)
+
+	var fut := device()
+	var odd_id := add_in(fut, "crystal_skull")
+	var odd_drink := fut.book.find(odd_id).duplicate(true)
+	odd_drink["sparkle"] = {"much": 3}
+	odd_drink["dress"] = {"ice": "cubes", "bits": ["cherry", "gold_leaf"], "umbrella": "#ff6a4d"}
+	fut.book.put(odd_drink)
+	check("a glass from a newer version is drawn as a rocks glass", DrinkBook.shown_glass("crystal_skull") == "rocks" and DrinkDress.parts(fut.book.find(odd_id), false).size() >= 4)
+	up = tell(reopen(fut), A, {"version": 2, "time": 5, "drinks": [], "deleted": {}})
+	var back: Dictionary = up["save"]["drinks"].filter(func(d): return d["id"] == odd_id)[0]
+	check("but its name, and fields we do not know, stay saved", back["glass"] == "crystal_skull" and back["sparkle"]["much"] == 3 and "gold_leaf" in back["dress"]["bits"])
+	fut = reopen(fut)
+	fut.book.rate(odd_id, 4)
+	check("and survive an edit here", fut.book.find(odd_id)["glass"] == "crystal_skull" and fut.book.find(odd_id).has("sparkle") and fut.book.find(odd_id)["rating"] == 4)
+	var stars := reopen(fut)
+	var worn: Dictionary = JSON.parse_string(JSON.stringify({"version": 2, "time": 9, "drinks": stars.book.drinks, "deleted": {}}))
+	for d in worn["drinks"]:  # what the first version sends back: unknown glasses turned to rocks, new fields dropped
+		d.erase("dress")
+		d.erase("sparkle")
+		if not d["glass"] in DrinkBook.FIRST_SIX:
+			d["glass"] = "rocks"
+	up = tell(stars, A, worn)
+	check("a copy worn down by the older version is mended from this device", not up.is_empty()
+		and stars.book.find(odd_id)["glass"] == "crystal_skull" and stars.book.find(odd_id).has("dress"))
+	check("and that settles: the next look at the account changes nothing", tell(stars, A, up["save"]).is_empty())
+	OS.delay_msec(5)
+	var other := device()
+	tell(other, A, up["save"])
+	var changed := other.book.find(odd_id).duplicate(true)
+	changed["glass"] = "rocks"
+	changed.erase("dress")
+	other.book.put(changed)
+	up = sent(other)
+	tell(stars, A, up["save"])
+	check("a real change to a rocks glass, or back to automatic, is not undone", stars.book.find(odd_id)["glass"] == "rocks" and not stars.book.find(odd_id).has("dress"))
+
+	print("reading a drink's words")
+	var by := {}
+	for d in DrinkBook.seeds():
+		by[d["id"]] = DrinkDress.of(d)
+	check("starters: ice", [by["seed_mai_tai"]["ice"], by["seed_zombie"]["ice"], by["seed_painkiller"]["ice"], by["seed_jungle_bird"]["ice"], by["seed_navy_grog"]["ice"], by["seed_daiquiri"]["ice"]]
+		== ["crushed", "crushed", "cubes", "cubes", "crushed", "none"])
+	check("starters: garnish", by["seed_mai_tai"]["bits"] == ["lime_shell", "mint_sprig"] and by["seed_zombie"]["bits"] == ["mint_sprig"]
+		and by["seed_painkiller"]["bits"] == ["pineapple_wedge", "grated_nutmeg"] and by["seed_jungle_bird"]["bits"] == ["pineapple_wedge"]
+		and by["seed_navy_grog"]["bits"] == ["straw_paper"] and by["seed_daiquiri"]["bits"] == ["lime_wheel"])
+	for t: Array in [["Blend with ice until smooth", "", "frozen", []], ["Shake with ice. Strain into a coupe.", "Lemon peel", "none", ["lemon_twist"]],
+			["Stir with ice. Strain over one large cube.", "Orange twist, brandied cherry", "block", ["orange_twist", "cherry"]],
+			["Build over ice.", "Lime wedge", "cubes", ["lime_wedge"]], ["Shake with crushed ice, strain.", "none", "none", []],
+			["Shake with ice, strain into a salt rimmed glass over fresh ice", "Lime wheel", "cubes", ["lime_wheel", "salt_rim"]],
+			["Stir with ice cubes, strain.", "2 olives on a pick", "none", ["olive", "pick"]], ["Swizzle with crushed ice.", "Mint, umbrella, bamboo straw", "crushed", ["mint_sprig", "umbrella", "straw_bamboo"]],
+			["Shake with ice and pour into a chilled glass. No ice.", "Orchid, flaming lime shell", "none", ["lime_shell", "orchid", "flame"]],
+			["Shake without ice, then with ice. Strain.", "3 coffee beans", "none", ["coffee_beans"]]]:
+		var got := DrinkDress.of({"id": "x", "method": t[0], "garnish": t[1], "ingredients": []})
+		check("\"%s\" / \"%s\"" % [t[0], t[1]] + ("" if got["ice"] == t[2] and got["bits"] == t[3] else "  got %s %s" % [got["ice"], got["bits"]]), got["ice"] == t[2] and got["bits"] == t[3])
+	check("a choice by hand beats the words, even choosing nothing", DrinkDress.of({"garnish": "Mint", "dress": {"ice": "none", "bits": []}})["bits"].is_empty())
+	check("dressing a drink by its words saves nothing", not DrinkBook.seeds()[0].has("dress") and not device().book.touched())
+
+
+func add_in(link: AccountLink, glass: String) -> String:
+	var d := DrinkBook.blank()
+	d["name"] = glass
+	d["glass"] = glass
+	link.book.put(d)
+	return d["id"]
+
 
 func _v1(folder: String, list: Array) -> void:
 	var file := FileAccess.open(folder.path_join("cocktails.json"), FileAccess.WRITE)

@@ -1,0 +1,70 @@
+shader_type spatial;
+// Everything about a drink that is not glass, glazed mug or fruit, in one material and so one draw for many drinks: the
+// drink itself, slush, ice, polished metal, paper and plastic. Like drink_glass it reads the painted room instead of
+// summing the lamps: metal has something to reflect, and a drink lets light through, neither of which
+// StandardMaterial3D gives here. UV.x says what a corner is (see tools/build_classics.py), COLOR its colour.
+render_mode unshaded, cull_back;
+
+uniform sampler2D shine : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec3 lamp = vec3(1.0);
+varying vec3 spot;
+
+vec3 room(vec3 way) {
+	float m = 2.0 * sqrt(way.x * way.x + way.y * way.y + (way.z + 1.0) * (way.z + 1.0)) + 0.001;
+	return texture(shine, vec2(way.x, -way.y) / m * 0.985 + 0.5).rgb;
+}
+
+float speck(vec3 p) {
+	p = fract(floor(p) * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yzx + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+void vertex() {
+	spot = VERTEX;
+}
+
+void fragment() {
+	vec3 n = normalize(NORMAL);
+	vec3 v = normalize(VIEW);
+	float facing = clamp(dot(n, v), 0.0, 1.0);
+	float edge = pow(1.0 - facing, 3.0);
+	vec3 off = room(reflect(-v, n));
+	float glint = smoothstep(0.35, 0.95, dot(off, vec3(0.4, 0.4, 0.2)));
+	float up = 0.5 + 0.5 * (INV_VIEW_MATRIX * vec4(n, 0.0)).y;
+	int kind = int(UV.x + 0.5);
+	float h = 1.0 - UV.y;
+	vec3 c = COLOR.rgb;
+	vec3 o;
+	if (kind == 0) {  // the drink: light comes through its edges and its foot
+		if (h <= 1.0) {
+			vec3 deep = c * c * 0.15 + c * 0.66;
+			o = mix(deep, c * 1.12, clamp(0.25 + 0.55 * pow(1.0 - facing, 1.4) + 0.30 * (1.0 - h), 0.0, 1.0)) + c * 0.10;
+		} else {
+			float ring = h - 1.0;
+			o = c * mix(1.06, 0.82, smoothstep(0.25, 0.88, ring)) + c * 0.45 * smoothstep(0.90, 0.99, ring);
+			o += off * (0.05 + 0.75 * edge) + vec3(glint * 0.22);
+		}
+	} else if (kind == 1) {  // slush
+		float g = speck(spot * 900.0);
+		c = mix(c, vec3(0.93, 0.95, 0.97), 0.20 + 0.10 * g);
+		o = c * (0.76 + 0.36 * up) * (0.92 + 0.16 * g) + vec3(step(0.965, g) * 0.35) + c * edge * 0.25;
+	} else if (kind == 2) {  // ice: v = how far it stands out of the drink
+		vec3 bent = refract(-v, n, 0.76);
+		vec3 through = room(normalize(vec3(-bent.x * 2.0, -bent.y * 2.0, 0.5)));
+		vec3 pale = mix(c * 1.1, vec3(0.84, 0.95, 1.0), 0.22 + 0.30 * clamp(h, 0.0, 1.0));
+		o = pale * (0.48 + 0.36 * up + dot(through, vec3(0.30))) + c * 0.12 + off * (0.12 + 0.75 * edge) + vec3(glint * 0.5);
+	} else if (kind == 3) {  // one clear block
+		vec3 bent = refract(-v, n, 0.76);
+		vec3 through = room(normalize(vec3(-bent.x * 2.0, -bent.y * 2.0, 0.5)));
+		o = mix(c * 0.85, vec3(0.86, 0.93, 0.96), 0.16 + 0.25 * up * clamp(h, 0.0, 1.0)) * (0.60 + dot(through, vec3(0.42))) + off * (0.18 + 0.8 * edge) + vec3(glint * 0.6);
+	} else if (kind == 4) {  // metal
+		o = c * (off * 1.35 + vec3(0.10) + 0.16 * up) + vec3(glint * 0.30);
+	} else {  // paper and wood, or plastic
+		o = c * (0.62 + 0.40 * up + 0.14 * facing);
+		if (kind == 6) {
+			o += off * (0.08 + 0.55 * edge) + vec3(glint * 0.35);
+		}
+	}
+	ALBEDO = o * lamp;
+}

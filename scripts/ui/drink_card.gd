@@ -21,7 +21,9 @@ var _footer: HBoxContainer
 var _close: TikiButton
 # edit fields
 var _name_edit: LineEdit
-var _glass_buttons := {}
+var _glass_strips: Array[SymbolStrip] = []
+var _dress_strips := {}  # "ice", "garnish", "extras"
+var _papers: HBoxContainer  # the umbrella's colours
 var _swatches: Array = []
 var _rows: VBoxContainer
 var _method: TextEdit
@@ -204,17 +206,14 @@ func edit_drink(d: Dictionary, is_new: bool) -> void:
 	_name_edit.text_changed.connect(func(_t): _update_save())
 	_body.add_child(_name_edit)
 	# glass
-	var glasses := HFlowContainer.new()
-	glasses.alignment = FlowContainer.ALIGNMENT_CENTER
-	glasses.add_theme_constant_override("h_separation", 10)
-	glasses.add_theme_constant_override("v_separation", 10)
-	_glass_buttons.clear()
-	for kind in DrinkBook.GLASSES:
-		var b := TikiButton.make(kind, 80)
-		b.selected = kind == drink["glass"]
-		b.pressed.connect(_pick_glass.bind(kind))
-		_glass_buttons[kind] = b
-		glasses.add_child(b)
+	var glasses := VBoxContainer.new()
+	glasses.add_theme_constant_override("separation", 8)
+	_glass_strips.clear()
+	for set_: Array in [GlassKinds.TIKI, GlassKinds.CLASSIC]:
+		var strip := SymbolStrip.make(set_, 84)
+		strip.picked.connect(_pick_glass)
+		_glass_strips.append(strip)
+		glasses.add_child(strip)
 	_body.add_child(glasses)
 	# colour
 	var cols := HFlowContainer.new()
@@ -230,6 +229,7 @@ func edit_drink(d: Dictionary, is_new: bool) -> void:
 		_swatches.append(s)
 		cols.add_child(s)
 	_body.add_child(cols)
+	_body.add_child(_dress_box())
 	var stars := _star_row(56, false)
 	stars.alignment = BoxContainer.ALIGNMENT_CENTER
 	_body.add_child(stars)
@@ -263,6 +263,11 @@ func edit_drink(d: Dictionary, is_new: bool) -> void:
 	ok.name = "Save"
 	ok.pressed.connect(_save)
 	_footer.add_child(ok)
+	_garnish.text_changed.connect(func(_t): _show_dress())  # until it is chosen by hand, it follows the words
+	_method.text_changed.connect(_show_dress)
+	_pick_glass(drink["glass"])
+	_show_dress()
+	_bring_chosen.call_deferred()
 	_update_save()
 	_scroll.scroll_vertical = 0
 	if is_new:
@@ -303,8 +308,84 @@ func _text_edit(text: String, h: float) -> TextEdit:
 
 func _pick_glass(kind: String) -> void:
 	drink["glass"] = kind
-	for k in _glass_buttons:
-		_glass_buttons[k].selected = k == kind
+	for strip in _glass_strips:
+		strip.choose([kind])
+
+
+## Ice, garnishes and accessories: one row each, and the umbrella's paper when it has one.
+func _dress_box() -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_dress_strips.clear()
+	for row: Array in [["ice", ["auto"] + DrinkDress.ICE], ["garnish", DrinkDress.GARNISH], ["extras", DrinkDress.EXTRAS]]:
+		var strip := SymbolStrip.make(row[1], 80)
+		strip.picked.connect(_pick_dress.bind(row[0]))
+		_dress_strips[row[0]] = strip
+		box.add_child(strip)
+	_papers = HBoxContainer.new()
+	_papers.alignment = BoxContainer.ALIGNMENT_CENTER
+	_papers.add_theme_constant_override("separation", 8)
+	for hexs: String in DrinkDress.PAPERS:
+		var s := TikiButton.make("", 56, "swatch")
+		s.swatch = Color(hexs)
+		s.pressed.connect(_pick_paper.bind(hexs))
+		_papers.add_child(s)
+	box.add_child(_papers)
+	return box
+
+
+func _dress_now() -> Dictionary:
+	return DrinkDress.of(drink if DrinkDress.by_hand(drink) else _collect())
+
+
+func _show_dress() -> void:
+	var now := _dress_now()
+	_dress_strips["ice"].choose([now["ice"]] + ([] if DrinkDress.by_hand(drink) else ["auto"]))
+	_dress_strips["garnish"].choose(now["bits"])
+	_dress_strips["extras"].choose(now["bits"])
+	_papers.visible = "umbrella" in now["bits"]
+	for i in DrinkDress.PAPERS.size():
+		_papers.get_child(i).selected = DrinkDress.PAPERS[i] == now["umbrella"]
+
+
+## The first choice made here starts from how the drink had dressed itself; the sparkles go back to that.
+func _pick_dress(id: String, row: String) -> void:
+	if id == "auto":
+		drink.erase("dress")
+	else:
+		var now := _dress_now()
+		if row == "ice":
+			now["ice"] = id
+		elif id in now["bits"]:
+			now["bits"].erase(id)
+		else:
+			now["bits"].append(id)
+			for one: Array in [["salt_rim", "sugar_rim"], ["straw_paper", "straw_bamboo", "straw_metal"]]:  # one of these at a time
+				if id in one:
+					for other: String in one:
+						if other != id:
+							now["bits"].erase(other)
+		drink["dress"] = now
+	_show_dress()
+
+
+func _pick_paper(hexs: String) -> void:
+	var now := _dress_now()
+	now["umbrella"] = hexs
+	drink["dress"] = now
+	_show_dress()
+
+
+func _bring_chosen() -> void:
+	for strip in _glass_strips:
+		strip.bring(drink["glass"])
+	var now := _dress_now()
+	_dress_strips["ice"].bring("auto")
+	for row: String in ["garnish", "extras"]:
+		for id: String in _dress_strips[row].buttons:
+			if id in now["bits"]:
+				_dress_strips[row].bring(id)
+				break
 
 
 func _pick_colour(hexs: String) -> void:

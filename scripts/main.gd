@@ -19,12 +19,10 @@ var env: Environment
 
 var room: BarRoom
 
-var _glasses_scene: Node3D
+var _shelf := DrinkShelf.new()  # every drink standing on the counter
 var _slots: Array[Vector3] = []
-var _drink_nodes := {}  # id -> Node3D
+var _drink_nodes := {}  # id -> Node3D: where it is; it holds a model of its own only while it is off the counter
 var _selected := ""
-var _glass_mat: StandardMaterial3D
-var _liquid_mats := {}
 var _spot: OmniLight3D
 var _turn := Vector2.ZERO  # how far the chosen drink has been turned by hand: round, and tipped
 var _focus := 0.0  # 0 = the bar, 1 = one drink being shown (the lamps drop back)
@@ -90,45 +88,34 @@ func _build_world() -> void:
 	_spot.light_energy = 0.0
 	_spot.omni_range = 1.2
 	add_child(_spot)
-	_glasses_scene = (load("res://models/glasses.glb") as PackedScene).instantiate()
-	_glass_mat = StandardMaterial3D.new()
-	_glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_glass_mat.albedo_color = Color(0.86, 0.95, 0.93, 0.22)
-	_glass_mat.roughness = 0.05
-	_glass_mat.metallic_specular = 0.6
-	_glass_mat.rim_enabled = true
-	_glass_mat.rim = 0.3
-	_glass_mat.rim_tint = 0.2
-
-
-func _liquid(hexs: String) -> StandardMaterial3D:
-	if not _liquid_mats.has(hexs):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(hexs)
-		m.roughness = 0.45
-		m.metallic_specular = 0.3
-		_liquid_mats[hexs] = m
-	return _liquid_mats[hexs]
+	add_child(_shelf)
 
 
 func _refresh_drinks() -> void:
 	for n in _drink_nodes.values():
 		n.queue_free()
 	_drink_nodes.clear()
+	_shelf.forget_away()
+	var standing := {}
 	for i in book.drinks.size():
 		if i >= _slots.size():
 			break
 		var d: Dictionary = book.drinks[i]
-		var node := _make_glass(d)
+		var node := Node3D.new()
+		node.set_meta("box", _box_of(d))
+		node.set_meta("drink", d)
 		node.position = _slots[i]
 		node.rotation.y = atan2(_slots[i].x, _slots[i].z) + (float(hash(d["id"]) % 1000) / 1000.0 - 0.5) * 0.6
 		node.scale = Vector3.ONE * glass_scale
 		node.set_meta("slot", _slots[i])
 		node.set_meta("yaw", node.rotation.y)
-		if d["id"] == _selected:  # rated or edited while it is being shown: stay out where it is
-			node.position = _show_spot(_slots[i])
+		standing[d["id"]] = [node.transform, d]
 		add_child(node)
 		_drink_nodes[d["id"]] = node
+		if d["id"] == _selected:  # rated or edited while it is being shown: stay out where it is
+			node.position = _show_spot(_slots[i])
+			_take_off(d["id"])
+	_shelf.set_out(standing)
 	if hud:
 		hud.refresh_add(book.drinks.size() < max_drinks())
 	if _selected != "" and not hud.card.editing:  # the account may have sent a newer copy, or a deletion
@@ -138,27 +125,24 @@ func _refresh_drinks() -> void:
 			hud.card.show_drink(book.find(_selected))
 
 
-func _make_glass(d: Dictionary) -> Node3D:
-	var src := _glasses_scene.find_child("glass_" + d["glass"], true, false) as Node3D
-	var node := src.duplicate() as Node3D
-	node.transform = Transform3D.IDENTITY
-	for m in node.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		if mi.name.ends_with("_glass") and d["glass"] in ["rocks", "highball", "coupe", "hurricane"]:
-			mi.set_surface_override_material(0, _glass_mat)
-		elif mi.name.ends_with("_liquid"):
-			mi.set_surface_override_material(0, _liquid(d["colour"]))
-	var box := AABB()
-	for m in node.find_children("*", "MeshInstance3D", true, false):
-		var at := Transform3D.IDENTITY
-		var up: Node = m
-		while up != node:
-			at = (up as Node3D).transform * at
-			up = up.get_parent()
-		var b: AABB = at * (m as MeshInstance3D).get_aabb()
-		box = b if box.size == Vector3.ZERO else box.merge(b)
-	node.set_meta("box", box)
-	return node
+## The room a drink's vessel takes up, for taps: not its garnish, or the drinks beside a tall one would be hard to hit.
+func _box_of(d: Dictionary) -> AABB:
+	return DrinkModels.piece(DrinkBook.shown_glass(d["glass"])).get_aabb()
+
+
+## Off the counter: from now on it is a model of its own, in full detail.
+func _take_off(id: String) -> void:
+	var n: Node3D = _drink_nodes[id]
+	if n.get_child_count() == 0:
+		for m in DrinkModels.melt(DrinkDress.parts(n.get_meta("drink"), false), true):
+			n.add_child(m)
+	_shelf.show_drink(id, false)
+
+
+func _put_back(id: String) -> void:
+	for c in _drink_nodes[id].get_children():
+		c.queue_free()
+	_shelf.show_drink(id, true)
 
 
 func _process(delta: float) -> void:
@@ -176,15 +160,28 @@ func _process(delta: float) -> void:
 			var tip := Quaternion(cam.global_basis.x.normalized(), _turn.y)
 			n.position = n.position.lerp(_show_spot(slot), k)
 			n.quaternion = n.quaternion.slerp(tip * Quaternion(Vector3.UP, yaw + _turn.x), 1.0 - exp(-delta * 20.0))
-		elif not n.position.is_equal_approx(slot):
+		elif n.get_child_count() > 0:  # on its way back
 			n.position = n.position.lerp(slot, k)
 			n.quaternion = n.quaternion.slerp(Quaternion(Vector3.UP, yaw), k)
+			if n.position.distance_to(slot) < 0.002:
+				n.position = slot
+				n.quaternion = Quaternion(Vector3.UP, yaw)
+				_put_back(id)
+	_light_drinks()
 	if _selected != "" and _drink_nodes.has(_selected):
 		var out := Vector3(sin(cam.yaw), 0, cos(cam.yaw))
 		_spot.position = _drink_nodes[_selected].position + Vector3(0, 0.5, 0) + out * 0.45 + cam.global_basis.x * 0.25
 		_spot.light_energy = lerp(_spot.light_energy, 0.9, 1.0 - exp(-delta * 6.0))
 	else:
 		_spot.light_energy = lerp(_spot.light_energy, 0.0, 1.0 - exp(-delta * 6.0))
+
+
+## The drink shaders add up no lamps, so they are told what the lamps are doing.
+func _light_drinks() -> void:
+	var l := room.lamps[1]
+	var tint := Color(l.light_color.r, l.light_color.g / 0.75, l.light_color.b / 0.54)  # 1 = the usual warm lamps
+	var bright := l.light_energy / (1.15 * float(l.get_meta("share")))
+	DrinkModels.light(tint * (0.25 + 0.75 * bright), tint * maxf(0.9, minf(bright, 1.1)))
 
 
 ## Where the chosen drink floats while its card is open: out over the counter's edge, clear of its neighbours.
@@ -289,12 +286,16 @@ func select(id: String) -> void:
 	var d := book.find(id)
 	if d.is_empty():
 		return
+	_take_off(id)
 	hud.show_card(d)
 	var n: Node3D = _drink_nodes[id]
 	var portrait := hud.is_portrait()
 	var shift := Vector2(0, 0.29) if portrait else Vector2(-0.2, 0.0)
+	var box := _box_of(d)
+	var up := DrinkDress.height(d)
+	var near := clampf(maxf(box.size.y + up, box.size.x * 1.05) / 0.265, 0.74, 1.12)  # a small glass is brought nearer
 	cam.hold = true
-	cam.look_at_spot(_show_spot(n.get_meta("slot")) + Vector3(0, 0.12 * glass_scale, 0), 0.98 if portrait else 1.05, shift)
+	cam.look_at_spot(_show_spot(n.get_meta("slot")) + Vector3(0, (box.get_center().y + up * 0.42) * glass_scale, 0), (0.98 if portrait else 1.05) * near, shift)
 
 
 func deselect() -> void:
@@ -324,7 +325,3 @@ func _on_deleted(id: String) -> void:
 func _on_rated(id: String, stars: int) -> void:
 	book.rate(id, stars)
 
-
-func _exit_tree() -> void:
-	if _glasses_scene:
-		_glasses_scene.free()

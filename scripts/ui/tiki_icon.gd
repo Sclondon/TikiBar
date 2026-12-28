@@ -1,7 +1,7 @@
 class_name TikiIcon
 extends Control
 ## A symbol drawn with lines and shapes (sharp at any size, no pictures): plus, close, check, edit, trash, star,
-## jigger, shaker, lime, note, drag, and the six glasses (rocks, highball, coupe, hurricane, tiki_mug, coconut).
+## jigger, shaker, lime, note, drag; and, through DrinkIcon, every glass, garnish and kind of ice by its own id.
 
 @export var icon := "plus":
 	set(v):
@@ -39,6 +39,8 @@ static func draw_icon(ci: CanvasItem, name: String, rect: Rect2, c: Color, line 
 	var w: float = max(1.5, s * line)
 	var P := func(pts: Array) -> PackedVector2Array: return _pts(r, pts)
 	var at := func(x: float, y: float) -> Vector2: return r.position + Vector2(x, y) * s
+	if DrinkIcon.draw(ci, name, r, c, w):  # glasses, ice, garnishes: traced from the models
+		return
 	match name:
 		"plus":
 			ci.draw_line(at.call(0.5, 0.18), at.call(0.5, 0.82), c, w * 1.2, true)

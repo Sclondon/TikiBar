@@ -15,7 +15,9 @@ extends RefCounted
 signal changed  # the drinks are different: draw them again
 signal kept  # the list was changed here and written down: the account wants it
 
-const GLASSES := ["tiki_mug", "highball", "rocks", "coupe", "hurricane", "coconut"]
+## The vessels a drink can be in, by the names they are saved under (never rename one). The first version knew six.
+const GLASSES := GlassKinds.TIKI + GlassKinds.CLASSIC
+const FIRST_SIX := ["tiki_mug", "highball", "rocks", "coupe", "hurricane", "coconut"]
 ## Liquid colours to pick from (sRGB hex).
 const COLOURS := ["#d8892f", "#f0b84a", "#f1dfa6", "#e0e6c0", "#d24a2e", "#a3253a", "#e77fa2", "#3fa7c9", "#6cb84a",
 	"#5a2d17"]
@@ -152,7 +154,8 @@ static func merge(theirs: Dictionary, ours: Dictionary) -> Dictionary:
 		out.append(d)
 	for d in ours["drinks"]:
 		if at.has(d["id"]):
-			if int(d["edited"]) > int(out[at[d["id"]]]["edited"]):
+			var held: Dictionary = out[at[d["id"]]]
+			if int(d["edited"]) > int(held["edited"]) or (int(d["edited"]) == int(held["edited"]) and _worn_down(held, d)):
 				out[at[d["id"]]] = d
 		elif int(d["edited"]) > 0:
 			at[d["id"]] = out.size()
@@ -161,6 +164,14 @@ static func merge(theirs: Dictionary, ours: Dictionary) -> Dictionary:
 	for d in out:
 		gone.erase(d["id"])
 	return {"drinks": out, "deleted": gone}
+
+
+## Whether `held` is `ours` after a trip through a version that knew less: the first one turned every glass it did not
+## know into a rocks glass, and dropped the fields it did not know, without counting that as an edit.
+static func _worn_down(held: Dictionary, ours: Dictionary) -> bool:
+	if held["glass"] == "rocks" and not ours["glass"] in FIRST_SIX:
+		return true
+	return ours.keys().any(func(k): return not held.has(k)) and held.keys().all(func(k): return ours.has(k))
 
 
 # ---------------------------------------------------------------- pieces
@@ -260,6 +271,11 @@ static func new_id() -> String:
 	return "d%d_%d" % [Time.get_unix_time_from_system(), randi() % 100000]
 
 
+## The vessel to draw for a saved name: one from a newer version than this is shown as a rocks glass, but stays saved.
+static func shown_glass(id: String) -> String:
+	return id if GlassKinds.PLACES.has(id) else "rocks"
+
+
 static func blank() -> Dictionary:
 	return {"id": new_id(), "name": "", "glass": "rocks", "colour": COLOURS[0],
 		"ingredients": [{"amount": "", "item": ""}], "method": "", "garnish": "", "notes": "", "rating": 0, "edited": 0}
@@ -270,8 +286,13 @@ static func _clean(d: Dictionary) -> Dictionary:
 	for k in out.keys():
 		if d.has(k):
 			out[k] = d[k]
-	if not (out["glass"] in GLASSES):
-		out["glass"] = "rocks"
+	if not (out["glass"] is String or out["glass"] is StringName) or out["glass"] == "":
+		out["glass"] = "rocks"  # (a name we do not know is a newer version's: kept as it is, see shown_glass)
+	for k in d:  # what a newer version saved and this one does not know is kept with the drink
+		if not out.has(k):
+			out[k] = d[k]
+	if out.has("dress") and not out["dress"] is Dictionary:
+		out.erase("dress")
 	out["rating"] = clampi(int(out["rating"]), 0, 5)
 	out["edited"] = maxi(0, int(out["edited"]))
 	var ing: Array = []
