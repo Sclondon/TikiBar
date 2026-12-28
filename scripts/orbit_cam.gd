@@ -129,6 +129,20 @@ func _apply() -> void:
 	global_transform = Transform3D(Basis.looking_at(target - p, Vector3.UP), p)
 
 
+func fingers() -> int:
+	return _touches.size()
+
+
+## A finger that has moved too little to be a drag: only remember where it is.
+func keep(event: InputEventScreenDrag) -> void:
+	if _touches.has(event.index):
+		_touches[event.index] = event.position
+
+
+func let_go() -> void:
+	_touches.clear()
+
+
 func handle(event: InputEvent) -> bool:
 	if event is InputEventScreenTouch:
 		if event.pressed:

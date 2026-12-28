@@ -39,7 +39,7 @@ Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondo
 | `scripts/orbit_cam.gd` | Goes round the bar, pinch / wheel, glides to a drink, overview that fits the screen's shape |
 | `scripts/ui/` | `hud.gd` (screen layout), `drink_card.gd` (card: view and edit), `tiki_button.gd`, `tiki_icon.gd` (drawn symbols), `tiki_style.gd` (colours, fonts) |
 | `scripts/dev_panel.gd` | Testing knobs |
-| `models/` | From Blender: `round_bar`, `bottles`, `glasses`, and stand-ins `totem`, `palm`, `jukebox` (each has a `tools/<name>.blend`). `bar.glb` is the first, straight bar: retired |
+| `models/` | From Blender, each with a `tools/<name>.blend`: `tiki_room` (shell, counter, back bar), `canopy` (thatch), `barware` (the working side and tools), `decor` (seating, palms, stools, lanterns, floats, mats), `bottles`, `glasses`; `jukebox` and `blockout` (posts where the totems go) are stand-ins. Retired: `bar`, `round_bar`, `totem`, `palm` |
 | `textures/` | The tiling pictures every bar colour comes from (bamboo, thatch, planks, weave, carved wood, koa, glaze, coconut, rope, tapa) |
 | `tools/` | Blender build scripts and checks (Godot ignores this folder) |
 | `fonts/` | Kavoon (titles) and Fredoka (text), both SIL OFL, licences beside them |
@@ -52,11 +52,13 @@ G="/c/Program Files (x86)/Steam/steamapps/common/Godot Engine/godot.windows.opt.
 "$B" -b --factory-startup --python tools/make_textures.py     # paint textures/*.png
 "$B" -b --factory-startup --python tools/make_round_textures.py   # brass and the dusk sea
 "$B" -b --factory-startup --python tools/make_bottle_atlas.py     # every bottle's label and liquid in one picture
-"$B" -b --factory-startup --python tools/build_round_bar.py       # the room, counter, tower, canopy; the same for
-                                   # build_bottles, build_totem, build_jukebox, build_palm_spot
+"$B" -b --factory-startup --python tools/make_room_textures.py    # leaves, wicker, cushion cloth, glow, the sheet of small pictures
+"$B" -b --factory-startup --python tools/build_tiki_room.py       # the same for build_canopy, build_barware, build_decor,
+                                   # build_bottles, build_jukebox. Sizes they share: tools/room_shapes.py
+"$B" -b tools/decor.blend --python tools/look_parts.py -- <full path to an out dir>   # every model of a library from four sides and above
 "$B" -b --factory-startup --python tools/build_glasses.py     # tools/glasses.blend + models/glasses.glb
-"$B" -b tools/round_bar.blend --python tools/inside_out.py          # every closed piece faces outward?
-"$B" -b tools/round_bar.blend --python tools/look.py -- <out dir> 0,0,2.2 8.5 wall,ceiling,porthole,rail   # four sides and top
+"$B" -b tools/tiki_room.blend --python tools/inside_out.py          # every closed piece faces outward?
+"$B" -b tools/tiki_room.blend --python tools/look.py -- <out dir> 0,0,2.2 8.5 wall,ceiling,porthole,rail   # four sides and top
 "$G" --headless --path . --import                              # after rebuilding a model
 "$G" --path . --audio-driver Dummy --position 400,1500 --resolution 390x844 -s res://tests/shots.gd -- --out=tests/shots_1 --tag=phone
 "$G" --headless --path . --audio-driver Dummy -s res://tests/save.gd   # the list's saving, on scratch files
@@ -71,6 +73,8 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
 - `tests/save.gd`: 32 checks of saving and joining lists (starters, both sides edited, deletions, failed load, the first
   version's files, two accounts on one browser, damage). Run it after any change to `drink_book.gd` or `account_link.gd`.
 - `tests/views.gd`: the room from round the bar, above, behind the counter and at a booth, with costs (scratch list).
+- `tests/taps.gd`: taps in a real window (every drink of a full counter, odd finger numbers, mouse, wobble, drags, pinch).
+  Run it at 390x844, 844x390 and 1600x900 after any change to the input or picking code.
 - `tests/shots.gd`: pictures (reads the saved list, changes nothing). `tests/attract.gd`: the arcade's preview film.
 
 Owed, to run together once the layout is set:
@@ -81,8 +85,7 @@ Owed, to run together once the layout is set:
 - Round bar: a fast fling and a slow drag go round both ways past the start; the camera never meets the wall, a palm or
   the thatch at any tilt or zoom; pinch at both ends; a drink on the far side cannot be picked by accident; turning a
   drink, then tapping another, rating it or closing the card; swapping the outside scene while running.
-- Round bar in the browser: a web export, its size, first-frame freeze and frame rate on a phone (127 draws and 217k
-  triangles with 28 drinks, 226 and 237k with 56, on the PC; the shadow light is the first thing to drop if it is slow).
+- Round bar in the browser: a web export, its size, first-frame freeze and frame rate on a phone (costs in CLAUDE.md; the shadow light is the first thing to drop if it is slow).
 - Full counter: 56 drinks place without overlap, the + greys out, the 57th is refused.
 - Phone sizes: 390x844, a short 720x1170-shaped frame and landscape 844x390, card text and fields fit; long names and
   long ingredient lists scroll.

@@ -19,19 +19,28 @@ The user's calls:
   the walls. **All four are approved.** The picture is for look and contents; our layout stands; no ink outlines.
 - "The outer ring needs booth seating" (same day).
 - "And it needs to be a more realistic bar with space behind the bar and all things bars have" (same day).
+- "The booths should be rounded and interconnected" (same day, on seeing the first layout pictures, which had eight
+  separate square booths; they said nothing against the rest of that layout, so it went ahead).
 
-Claude's arrangement for the last two (our pick, **not yet approved**; the numbers are in `tools/room_shapes.py`, "the plan"):
+Claude's arrangement for the last three (our pick, **not yet approved**; the numbers are in `tools/room_shapes.py`, "the plan"):
 - The bar, from the middle out: back bar (cupboards and a counter 0.92 m high, r 1.05; three lit bottle shelves above;
   the jukebox on the lid at 2.56 m, same footprint as before), a walkway 1.0 m wide, a steel worktop 0.9 m high, then the
   bar top 1.1 m high and 0.6 m deep, r 2.36 to 2.97. A 0.8 m lift-up flap with a low door is at the back (180 degrees).
 - 56 drinks in ONE row at r 2.73, 0.29 m apart, same order as before, none on the flap. Tools stand on the bar top's inner
   strip, behind the drinks, in four stations (mixing, garnish, beer taps, till), none behind the first six.
-- The room is 18.4 m across, walls 5 m. Eight booths, one under each porthole, 3.4 m wide with backs 1.36 m high (the
-  porthole's rim starts at 1.43). Between them: a totem place (3.6 m tall, 0.9 m wide) with a palm one side.
-- **Keep r 3.7 to 7.4 clear above 0.8 m**: the camera goes round there. Booth tables start at 7.5, stools stand at 3.4.
+- The room is 19.4 m across, walls 5 m. The seating is **one unbroken wave** round the wall: eight deep round bays, one under
+  each porthole with a table in it, whose backs run into each other. Between bays the back dips to 0.72 m round a planter
+  where the totem stands (`place_totem_0..7`, 0.45 m up on the soil, room for 3.6 m tall, 0.9 m wide), with a palm one side
+  and a lantern, small palm or drum the other. One bay model repeated eight times: its line is `BAY_LINE` in room_shapes.py.
+- **Keep r 3.7 to 7.4 clear above 0.8 m**: the camera goes round there (it reaches 7.33). Seat fronts and tables start at 7.4
+  and 7.75; stools stand at 3.4. Hanging things on the wall side stay at r 8 or more.
 - Four slim canopy posts at the shelves' rim. Glass racks hang at the two back posts.
-- Simple shapes so far (`models/blockout.glb`): booths, stools, palms, totem-sized posts, all the fittings. The thatch is
-  three plain skirts. `models/tiki_room.glb` replaces `round_bar.glb`, which is retired in place.
+- Built: `models/tiki_room.glb` (shell, counter, back bar), `canopy.glb` (2,000 separate thatch blades), `barware.glb`,
+  `decor.glb` (a library; `_furnish()` in bar_room.gd says where each thing goes and melts them by quarters of the room, so
+  what is behind the camera is not drawn). Small things share one sheet, `textures/bits.png` (cells in `tools/bits_sheet.py`).
+  Lamp light on the floor and tables is an added picture (`pool`), not real lights.
+- Still stand-ins: posts where the totems go (`blockout.glb`), the jukebox. Retired in place: `round_bar`, `totem`, `palm`.
+- Budget (Claude's pick, told to the orchestrator): about 120 draws, 280k triangles in view, game file under 11 MB.
 
 ## The round bar (built 2026-12-26, live 2026-12-27, layout stage)
 
@@ -62,7 +71,7 @@ Claude's picks for it (sizes, totems and drink rows are replaced by the finished
 - Eight portholes, real holes in the wall. The outside is dusk over the sea for now, only to have something there.
 
 How it is put together:
-- `scripts/bar_room.gd` builds the room from `models/round_bar.glb` and stands separate models on its marked places
+- `scripts/bar_room.gd` builds the room (then from `models/round_bar.glb`) and stands separate models on its marked places
   (empties): `place_totem_0..3`, `place_palm_0..7`, `place_jukebox`, `place_hang_0..7` (canopy edge),
   `place_ceiling_0..7`, `drink_00..55`, `lamp_0..3`, `porthole_0..7`. `room.places("place_hang_")` gives them, turned
   to face outward (wall ones face the bar). `room.hologram` is where a hologram stands (0.8 m tall, 0.9 m wide).
@@ -142,8 +151,14 @@ on the left.
 - A prism's side faces must run against its front cap's edge order, or the inside-out check finds a third of them
   reversed (fixed in `tiki_shapes.prism`).
 - In headless Chrome the game can take over 15 s to say TIKIBAR_HELLO: wait for the message, not a time.
-- On a device with a touch screen Godot ignores the mouse here (it only turns the mouse into touches when there is no touch
-  screen), so in a browser test that pretends to be a phone, send real touches; a touch-screen laptop's mouse likely fails too.
+- **Never ask for finger number 0.** iPhone Safari numbers every touch differently (big, even negative), and Godot's web
+  build passes that on as `event.index` (godot issue 95941). Until 2026-12-28 `main.gd` took taps only from index 0, so
+  drinks could not be tapped on the user's iPhone while dragging and the buttons worked. A browser test must send made-up
+  touches with odd identifiers: Playwright's own taps are number 0 and hide it.
+- Godot turns the mouse into touches only when there is no touch screen, so a touch-screen laptop's mouse did nothing;
+  `main.gd` now switches it on always, and ignores the mouse for 0.8 s after a finger so one tap is not two.
+- Tap sizes are in the page's own pixels (`_screen_px()`), not UI units: 14 units was 8 px on a phone, 4 px on its side.
+  The bar stays put until a press has moved past the tap wobble; before that a slightly shaky tap flung it round.
 - `tests/shots.gd` reads the real save file (the user's list on this PC), so it must never write.
 
 ## State (2026-12-26)
