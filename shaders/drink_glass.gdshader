@@ -25,7 +25,10 @@ void fragment() {
 	vec3 bent = refract(-v, n, 0.66);
 	vec3 through = room(normalize(vec3(-bent.x * 2.2, -bent.y * 2.2, 0.42)));
 	through = mix(through, COLOR.rgb * (0.35 + dot(through, vec3(0.6))), 0.42);
-	float solid = thick * (0.30 + 0.42 * edge);
+	// and each cut face turns it lighter or darker
+	float tilt = dot(n, vec3(-0.62, 0.70, 0.35));
+	through *= mix(0.45, 2.1, smoothstep(-0.15, 0.75, tilt));
+	float solid = thick * (0.36 + 0.42 * edge);
 	float wall = 0.045 + 0.40 * edge;
 	vec3 glow = off * (0.16 + 1.15 * edge) + vec3(glint) * vec3(1.0, 0.93, 0.8) * (0.42 + 0.3 * edge);
 	vec3 sum = glow + through * solid * 1.25 + vec3(0.42, 0.50, 0.47) * wall * 0.45;

@@ -179,7 +179,7 @@ def vessel(kind, g, lo):
     metal = g.get("metal")
     floor = g["inn"][-1][1]
     out, inn = [p for p in g["out"] if p != "cuts"], g["inn"]
-    segs = 18 if lo else (72 if "beads" in g else 60 if "flutes" in g or "hammer" in g else 48)
+    segs = 18 if lo else (72 if "beads" in g else 60 if "flutes" in g else 48 if "hammer" in g else 44)
     rim = lip(out[-1], inn[0])
     cut_ = "cuts" in g["out"]
     if lo:
@@ -188,7 +188,7 @@ def vessel(kind, g, lo):
             out = thin(out, .0014)
         inn = thin(inn, .0016)
     elif not metal and "flutes" not in g:
-        out, inn = (out if cut_ else thin(out, .0004)), thin(inn, .0004)
+        out, inn = (out if cut_ else thin(out, .0005)), thin(inn, .0006)
     prof = [(p, "out") for p in out] + [(p, "rim") for p in rim] + [(p, "in") for p in inn]
     cuts_after = g["out"].index("cuts") if "cuts" in g["out"] else -1
     rng = np.random.default_rng(3)
@@ -303,7 +303,7 @@ def drink(kind, place, inn, lo, seen):
     """The drink's own shape: its side if the glass is clear, and its top, which climbs a hair at the wall."""
     m = Mesh()
     z = place["drink"]
-    segs = 18 if lo else 48
+    segs = 18 if lo else 40
     at = place.get("at", (0, 0))
     r = place["r"]
     sq = (place["rx"] / r, place["ry"] / r) if "rx" in place else (1, 1)
@@ -312,7 +312,7 @@ def drink(kind, place, inn, lo, seen):
         floor = min(q[1] for q in inn)
         pts = [(q[0] - .0005 if q[0] > .002 else 0, q[1] + .0005) for q in reversed(inn) if q[1] < z - .002]
         pts.append((inside_at(inn, z) - .0005, z))
-        pts = thin(pts, .0016 if lo else .0005)
+        pts = thin(pts, .0016 if lo else .0009)
         last = None
         for q, h in pts:
             v = (h - floor) / (z - floor)

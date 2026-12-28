@@ -17,7 +17,8 @@ Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondo
   drag turns it. Its card opens (name, glass, stars, ingredients with amounts, method,
   garnish, notes). Tap a star to rate it (tap the same star again to clear).
 - Card buttons: pencil = edit, bin = delete (then tick to confirm, cross to keep), cross at the corner = close.
-- The coral **+** adds a drink: name, glass (six), liquid colour (ten), stars, ingredient rows (+ adds a row, x drops
+- The coral **+** adds a drink: name, glass (26: a row of tiki vessels, a row of classics, slid sideways), liquid colour (ten),
+  ice, garnishes and accessories (a row each; see Dressing), stars, ingredient rows (+ adds a row, x drops
   one), method, garnish, notes; tick saves, cross cancels. The + greys out when all 56 places are full.
 - Saved on this device (`user://cocktails.json`; in the browser that is IndexedDB) and, signed in on the site, on the
   account after every change. Signed out or offline this device's copy goes on, and is joined to the account's later.
@@ -25,6 +26,13 @@ Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondo
   Painkiller, Jungle Bird, Navy Grog, Daiquiri.
 - Dev panel (light, exposure, lens, glass size, put the classics back): on when run from the editor, with `?dev` in
   the web address, `--dev` on the command line, or five quick taps in the top-left corner.
+
+## Dressing
+
+A drink dresses itself from its own words: "crushed ice", "blend", "mint sprig", "umbrella", "salt rim" in the method or
+garnish. Nothing is saved for that. In the editor the sparkles mean "by its words"; choosing any ice, garnish or accessory
+saves a choice made by hand (`dress` in the drink: `{ice, bits, umbrella}`), which then wins, even when it is nothing.
+The words it knows are in `scripts/drink_dress.gd` (`_read_ice`, `_read_bits`), and so is where each piece goes.
 
 ## Layout
 
@@ -42,6 +50,12 @@ Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondo
 | `models/` | From Blender, each with a `tools/<name>.blend`: `tiki_room` (shell, counter, back bar), `canopy` (thatch), `barware` (the working side and tools), `decor` (seating, palms, stools, lanterns, floats, mats), `bottles`, `glasses`; `jukebox` and `blockout` (posts where the totems go) are stand-ins. Retired: `bar`, `round_bar`, `totem`, `palm` |
 | `textures/` | The tiling pictures every bar colour comes from (bamboo, thatch, planks, weave, carved wood, koa, glaze, coconut, rope, tapa) |
 | `tools/` | Blender build scripts and checks (Godot ignores this folder) |
+| `scripts/drink_models.gd`, `scripts/drink_shelf.gd` | The pieces of a drink and what they are made of; the counter's drinks melted into a few draws a quarter |
+| `scripts/drink_dress.gd` | Ice, garnishes and accessories: read from the words or chosen, and set in the glass |
+| `scripts/glass_kinds.gd`, `scripts/dress_shapes.gd` | Written by the build scripts: every glass's places and symbol, every garnish's symbol |
+| `scripts/ui/drink_icon.gd`, `scripts/ui/symbol_strip.gd` | Those symbols drawn; a row of them that slides sideways |
+| `shaders/drink_glass`, `shaders/drink_sheen` | Clear glass; and the drink, ice, slush, metal and paper (they read a painted picture of the room, `textures/drink_shine.png`, instead of adding up the lamps) |
+| `models/tiki_mugs`, `classic_glasses`, `dressing`, `garnishes` | The ten sculpted vessels, the sixteen glasses with every drink's liquid, the ice and accessories, the fruit. `<name>_lo` is the bar's light version. `glasses` is retired |
 | `fonts/` | Kavoon (titles) and Fredoka (text), both SIL OFL, licences beside them |
 
 ## Commands
@@ -56,7 +70,10 @@ G="/c/Program Files (x86)/Steam/steamapps/common/Godot Engine/godot.windows.opt.
 "$B" -b --factory-startup --python tools/build_tiki_room.py       # the same for build_canopy, build_barware, build_decor,
                                    # build_bottles, build_jukebox. Sizes they share: tools/room_shapes.py
 "$B" -b tools/decor.blend --python tools/look_parts.py -- <full path to an out dir>   # every model of a library from four sides and above
-"$B" -b --factory-startup --python tools/build_glasses.py     # tools/glasses.blend + models/glasses.glb
+"$B" -b --factory-startup --python tools/build_mugs.py -- make tiki_mug <full path for a picture>   # one sculpted vessel (tools/mug_designs.py), about 1 min; all ten, then:
+"$B" -b --factory-startup --python tools/build_mugs.py -- join    # models/tiki_mugs.glb, its two pictures, tools/mug_places.json
+"$B" -b --factory-startup --python tools/build_classics.py        # the classics, every liquid, scripts/glass_kinds.gd (run after join)
+"$B" -b --factory-startup --python tools/build_dressing.py        # ice, umbrellas, straws..., light garnishes, scripts/dress_shapes.gd
 "$B" -b tools/tiki_room.blend --python tools/inside_out.py          # every closed piece faces outward?
 "$B" -b tools/tiki_room.blend --python tools/look.py -- <out dir> 0,0,2.2 8.5 wall,ceiling,porthole,rail   # four sides and top
 "$G" --headless --path . --import                              # after rebuilding a model
@@ -70,12 +87,15 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
 
 ## Tests
 
-- `tests/save.gd`: 32 checks of saving and joining lists (starters, both sides edited, deletions, failed load, the first
-  version's files, two accounts on one browser, damage). Run it after any change to `drink_book.gd` or `account_link.gd`.
+- `tests/save.gd`: 57 checks of saving and joining lists (starters, both sides edited, deletions, failed load, the first
+  version's files, two accounts on one browser, damage, unknown glasses and fields) and of reading a drink's words. Run it after any change to `drink_book.gd` or `account_link.gd`.
 - `tests/views.gd`: the room from round the bar, above, behind the counter and at a booth, with costs (scratch list).
 - `tests/taps.gd`: taps in a real window (every drink of a full counter, odd finger numbers, mouse, wobble, drags, pinch).
   Run it at 390x844, 844x390 and 1600x900 after any change to the input or picking code.
 - `tests/shots.gd`: pictures (reads the saved list, changes nothing). `tests/attract.gd`: the arcade's preview film.
+
+- `tests/glasses.gd`: line-ups, cards, dressed drinks, the editor and the cost of a full counter, on a scratch list; `--do=fit`
+  checks that nothing in a clear glass comes through it.
 
 Owed, to run together once the layout is set:
 

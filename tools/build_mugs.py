@@ -22,8 +22,8 @@ CACHE = os.path.join(HERE, "_mugs")
 os.makedirs(CACHE, exist_ok=True)
 CELL_W, CELL_H = 1024, 408  # each mug's place on the sheet: two across, five up
 SHEET = 2048
-TRIS = {"parrot_mug": 4600, "puffer_mug": 4400, "pineapple_mug": 4400, "volcano_bowl": 4200, "conch_shell": 3000, "coconut": 2000,
-        "barrel_mug": 2800, "bamboo_mug": 2800}
+TRIS = {"parrot_mug": 4200, "puffer_mug": 3800, "pineapple_mug": 3900, "volcano_bowl": 3600, "conch_shell": 2600, "coconut": 1500,
+        "barrel_mug": 2300, "bamboo_mug": 2300}
 LO = 700
 LO_OF = {"volcano_bowl": 740, "parrot_mug": 960, "pineapple_mug": 860}
 CELL = float(os.environ.get("MUG_CELL", ".0008"))
@@ -317,7 +317,7 @@ def make(name, pics):
     clay.soften(.9)
     P, F = clay.mesh()
     print("   skin", len(F), "quads", round(time.time() - t0, 1), "s")
-    o = lighten(P, F, TRIS.get(name, 4000), name)
+    o = lighten(P, F, TRIS.get(name, 3500), name)
     uv, isl = lay_out(o, info)
     me = o.data
     pos, got = raster(me, uv, CELL_W, CELL_H)
@@ -534,9 +534,9 @@ def join():
         data.append((fn.__name__, d, (x, y)))
         infos[fn.__name__] = json.loads(str(d["info"]))
         infos[fn.__name__]["outline"] = outline(d["V_hi"], d["F_hi"], d["U_hi"], d["C"], .19, .68, 60)
-    r = resized(relief, 768)
+    r = resized(relief, 704)
     r /= np.linalg.norm(r, axis=-1, keepdims=True)
-    mat = material(picture("tiki_mugs", resized(colour, 1536), os.path.join(ROOT, "textures", "tiki_mugs.png")),
+    mat = material(picture("tiki_mugs", resized(colour, 1408), os.path.join(ROOT, "textures", "tiki_mugs.png")),
                    picture("tiki_mugs_normal", r * .5 + .5, os.path.join(ROOT, "textures", "tiki_mugs_normal.png"), True))
     made = []
     for name, d, cell in data:
