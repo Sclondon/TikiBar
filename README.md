@@ -23,6 +23,9 @@ Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondo
   account after every change. Signed out or offline this device's copy goes on, and is joined to the account's later.
   A first visit starts from six classics: Mai Tai, Zombie,
   Painkiller, Jungle Bird, Navy Grog, Daiquiri.
+- The round button at the bottom left shows the mood that is on; tap it, or the jukebox, for the next: sunset lagoon, stormy
+  night, deep sea. Light, the view outside, the hologram and the music change together. The speaker button turns the music
+  off and on. Both choices are remembered on the device (`user://bar_room.cfg`). Sound starts with the first touch.
 - Dev panel (light, exposure, lens, glass size, put the classics back): on when run from the editor, with `?dev` in
   the web address, `--dev` on the command line, or five quick taps in the top-left corner.
 
@@ -36,10 +39,14 @@ Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondo
 | `scripts/bar_room.gd` | The round room: stands totems, palms, jukebox and bottles on the model's marked places; lights |
 | `scripts/looks.gd` | Shared look for each material name; melts many models into one draw a material |
 | `scripts/outside_view.gd`, `scenes/outside/` | The slot for what is outside the portholes, and the scenes for it |
+| `moods/`, `scripts/room_mood.gd`, `scripts/moods.gd` | One file a mood; what a mood holds; changing from one to the next |
+| `scripts/hologram.gd`, `scripts/bar_sound.gd` | What stands over the jukebox; its music (`sounds/`) |
+| `scripts/outside_scene.gd`, `scripts/outside/` | What the views outside share; each view |
+| `shaders/` | The hologram look, and everything solid outside the portholes |
 | `scripts/orbit_cam.gd` | Goes round the bar, pinch / wheel, glides to a drink, overview that fits the screen's shape |
 | `scripts/ui/` | `hud.gd` (screen layout), `drink_card.gd` (card: view and edit), `tiki_button.gd`, `tiki_icon.gd` (drawn symbols), `tiki_style.gd` (colours, fonts) |
 | `scripts/dev_panel.gd` | Testing knobs |
-| `models/` | From Blender, each with a `tools/<name>.blend`: `tiki_room` (shell, counter, back bar), `canopy` (thatch), `barware` (the working side and tools), `decor` (seating, palms, stools, lanterns, floats, mats), `bottles`, `glasses`; `jukebox` and `blockout` (posts where the totems go) are stand-ins. Retired: `bar`, `round_bar`, `totem`, `palm` |
+| `models/` | From Blender, each with a `tools/<name>.blend`: `tiki_room` (shell, counter, back bar), `canopy` (thatch), `barware` (the working side and tools), `decor` (seating, palms, stools, lanterns, floats, mats), `bottles`, `glasses`; `totem_a..d`, `jukebox_carved`; `outside_sea`, `outside_reef`, `windows` (glass and daylight), `fish_a/b`, `holo_*`. Retired: `bar`, `round_bar`, `totem`, `palm`, `jukebox`, `blockout` |
 | `textures/` | The tiling pictures every bar colour comes from (bamboo, thatch, planks, weave, carved wood, koa, glaze, coconut, rope, tapa) |
 | `tools/` | Blender build scripts and checks (Godot ignores this folder) |
 | `fonts/` | Kavoon (titles) and Fredoka (text), both SIL OFL, licences beside them |
@@ -59,6 +66,10 @@ G="/c/Program Files (x86)/Steam/steamapps/common/Godot Engine/godot.windows.opt.
 "$B" -b --factory-startup --python tools/build_glasses.py     # tools/glasses.blend + models/glasses.glb
 "$B" -b tools/tiki_room.blend --python tools/inside_out.py          # every closed piece faces outward?
 "$B" -b tools/tiki_room.blend --python tools/look.py -- <out dir> 0,0,2.2 8.5 wall,ceiling,porthole,rail   # four sides and top
+"$B" -b --factory-startup --python tools/make_outside_textures.py # skies, sea, coral colours, rain
+"$B" -b --factory-startup --python tools/build_outside.py         # everything outside the portholes; then tools/make_fish.gd
+"$B" -b --factory-startup --python tools/build_holograms.py       # look: "$B" -b tools/holo_jelly.blend --python tools/look_holograms.py -- <out dir> jelly
+node tools/make_music.js                                          # the three loops, with their numbers; plays nothing aloud
 "$G" --headless --path . --import                              # after rebuilding a model
 "$G" --path . --audio-driver Dummy --position 400,1500 --resolution 390x844 -s res://tests/shots.gd -- --out=tests/shots_1 --tag=phone
 "$G" --headless --path . --audio-driver Dummy -s res://tests/save.gd   # the list's saving, on scratch files
@@ -73,6 +84,8 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
 - `tests/save.gd`: 32 checks of saving and joining lists (starters, both sides edited, deletions, failed load, the first
   version's files, two accounts on one browser, damage). Run it after any change to `drink_book.gd` or `account_link.gd`.
 - `tests/views.gd`: the room from round the bar, above, behind the counter and at a booth, with costs (scratch list).
+- `tests/moods.gd`: stills and costs of every mood (scratch list). `tests/mood_cycle.gd`: round all the moods five times, one
+  of them hurried, with the music on: nothing the game holds may grow.
 - `tests/taps.gd`: taps in a real window (every drink of a full counter, odd finger numbers, mouse, wobble, drags, pinch).
   Run it at 390x844, 844x390 and 1600x900 after any change to the input or picking code.
 - `tests/shots.gd`: pictures (reads the saved list, changes nothing). `tests/attract.gd`: the arcade's preview film.

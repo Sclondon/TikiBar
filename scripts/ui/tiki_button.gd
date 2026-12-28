@@ -14,6 +14,12 @@ var selected := false:
 var icon_colour := TikiStyle.CREAM
 var icon_filled := true
 
+## The buttons that are always on screen come from one picture (tools/bake_buttons.gd draws it with the code below):
+## drawn as shapes, each costs over twenty draws a frame. Their places in it, 4 x 2:
+const SHEET_PICTURE := preload("res://textures/buttons.png")
+const SHEET := ["plus", "sunset", "storm", "reef", "sound", "sound_off"]
+var baked := true  # false: always draw the shapes (the baking tool)
+
 
 static func make(icon_name: String, px: float, button_kind := "wood") -> TikiButton:
 	var b := TikiButton.new()
@@ -53,6 +59,11 @@ func _draw() -> void:
 			draw_circle(c - Vector2(r, r) * 0.22, r * 0.14, Color(1, 1, 1, 0.35))
 			return
 	var press := Vector2(0, s * 0.03) if down else Vector2.ZERO
+	var cell := SHEET.find(icon) if baked and not disabled and not selected and (kind == "coral") == (icon == "plus") else -1
+	if cell >= 0:
+		draw_texture_rect_region(SHEET_PICTURE, Rect2(c - Vector2(r, r) + press, Vector2(s, s)),
+			Rect2(cell % 4 * 256, cell / 4 * 256, 256, 256), Color(1.1, 1.1, 1.1) if is_hovered() else Color.WHITE)
+		return
 	# shadow, rim, disc, rings
 	draw_circle(c + Vector2(0, s * 0.05), r * 0.96, Color(0, 0, 0, 0.35))
 	var rim := TikiStyle.BAMBOO if kind == "wood" else TikiStyle.CORAL_DARK

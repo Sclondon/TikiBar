@@ -204,12 +204,12 @@ for a, w, h, seed in ((140, 17, 2.4, 31), (182, 13, 1.7, 32), (222, 15, 2.1, 33)
 sun_at = at(D(195.5), 46.8, 4.35)
 n = Vector((sun_at.x, sun_at.y, 0)).normalized()
 side = Vector((-n.y, n.x, 0))
-ring = [s.p(sun_at + side * math.cos(TAU * i / 28) * 1.25 + Vector((0, 0, math.sin(TAU * i / 28) * 1.25)),
-            cell(14, 0.5 + 0.4 * math.cos(TAU * i / 28), 0.5 + 0.4 * math.sin(TAU * i / 28))) for i in range(28)]
-s.face(tuple(ring), Vector((sun_at * 2)))
 islands = s.make("islands")
 
-s = Part()
+s = Part()   # the sun: a clean disc (read from the glow's bright middle), its haze, and its path on the water
+for _ in range(2):   # added twice, so it is nearly white
+    s.face(tuple(s.p(sun_at + side * math.cos(TAU * i / 28) * 1.25 + Vector((0, 0, math.sin(TAU * i / 28) * 1.25)),
+                     (0.5 + 0.03 * math.cos(TAU * i / 28), 0.5 + 0.03 * math.sin(TAU * i / 28))) for i in range(28)), sun_at * 2)
 c, w = sun_at - n * 0.6 + Vector((0, 0, 0.2)), 7.5
 s.grid([[s.p(c + side * x * w + Vector((0, 0, z * w)), ((x + 1) / 2, (z + 1) / 2)) for x in (-1, 1)] for z in (-1, 1)])
 rows = []   # its path on the water, as a long glow lying on the dish
@@ -234,11 +234,11 @@ rnd = random.Random(77)
 
 def floor_z(a, r):
     p = Vector((math.cos(a) * r * 0.32, math.sin(a) * r * 0.32, 0))
-    return 1.0 + 1.0 * min(1, (r - IN) / 16) + 0.55 * noise.noise(p) + 0.25 * noise.noise(p * 2.7)
+    return 1.2 + 1.1 * min(1, (r - IN) / 15) + 0.5 * noise.noise(p) + 0.25 * noise.noise(p * 2.7)
 
 
 def hazy(r):
-    return mixf(1.0, 0.12, (r - 12.5) / 17)
+    return mixf(1.0, 0.2, (r - 13) / 16)
 
 
 rows = []
@@ -309,14 +309,14 @@ def weed(a, r, tall):
 
 for i in range(20):   # rock heads standing in the haze
     a = TAU * (i + rnd.random() * 0.7) / 20
-    dome(a, rnd.uniform(18, 26), rnd.uniform(3, 6), rnd.uniform(1.0, 2.4), 5, 11, 4, 0.4)
+    dome(a, rnd.uniform(18, 26), rnd.uniform(3, 6), rnd.uniform(1.0, 2.2), 5, 14, 6, 0.3)
 KINDS = ["pink", "brain", "weed", "violet", "sponge", "fan", "orange", "brain2", "weed", "pink", "fan2", "sponge"]
-for i in range(46):   # the garden near the glass: low in the picture, taller to the sides
-    a = TAU * (i + rnd.uniform(-0.3, 0.3)) / 46
-    r = rnd.uniform(12.6, 16.5)
-    t = rnd.uniform(0.75, 1.35)
+for i in range(54):   # the garden near the glass: low in the picture, taller to the sides
+    a = TAU * (i + rnd.uniform(-0.3, 0.3)) / 54
+    r = rnd.uniform(12.8, 17.5)
+    t = rnd.uniform(0.95, 1.7)
     k = KINDS[(i * 7) % 12]
-    dome(a, r, rnd.uniform(1.0, 1.7), rnd.uniform(0.3, 0.55), 5, 9, 3, 0.35)
+    dome(a, r, rnd.uniform(1.2, 2.2), rnd.uniform(0.4, 0.75), 5, 9, 3, 0.35)
     if k in ("pink", "violet", "orange"):
         branches(a, r, t, {"pink": 6, "violet": 7, "orange": 8}[k])
     elif k in ("fan", "fan2"):
@@ -355,7 +355,7 @@ for k in range(HOLES):
     g.face(tuple(ids), at(a, ROOM_R + 2, HOLE_Z))
     rows = []
     for y, v in ((0.6, 0.52), (0.2, 0.68), (-0.15, 0.9)):   # light down the porthole's throat, fading into the room
-        rows.append([d.p(at(a, ROOM_R + y, HOLE_Z) + turn @ Vector((math.cos(TAU * i / 32), 0, math.sin(TAU * i / 32))) * (rim + 0.001),
+        rows.append([d.p(at(a, ROOM_R + y, HOLE_Z) + turn @ Vector((math.cos(TAU * i / 32), 0, math.sin(TAU * i / 32))) * 0.935,
                          (0.5, v)) for i in range(33)])
     d.grid(rows)
     d.grid([[d.p(at(a, r, 0.036) + turn @ Vector((x, 0, 0)), ((x / w + 1) / 2, v)) for x in (-w, 0, w)] for r, w, v in ((3.5, 1.7, 0), (5.5, 1.5, 0.5), (7.45, 1.3, 1))])

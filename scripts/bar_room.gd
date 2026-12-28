@@ -6,6 +6,7 @@ extends Node3D
 
 const BOTTLES_PER_BAY := 7  # between two canopy posts, on each shelf
 const BOTTLE_SCALE := 1.15
+const CANOPY_LAYER := 4  # the light over the bottles passes it by: lit from so near, the straw outshone the hologram
 const TOTEM_LAYER := 2  # only the totems are on it, for the one light meant for them
 
 var outside: OutsideView
@@ -30,7 +31,8 @@ func _init() -> void:
 	outside = OutsideView.new()
 	add_child(outside)
 	_windows()
-	_fixed("canopy")
+	for n in _fixed("canopy").find_children("*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).layers = CANOPY_LAYER
 	_barware = _fixed("barware")
 	_furnish()
 	_totems()
@@ -71,8 +73,8 @@ func _furnish() -> void:
 		put.call("booth", hole, 0.0, 0.0, 0.0, 1.0)
 		put.call("pool", hole, 8.2, 0.762, 0.0, 0.42)
 		# in the planter between two bays, beside the totem: a palm one side, a lantern, a smaller palm or a drum the other
-		put.call("palm_a", slot + s * 0.118, 8.95, 0.4, 0.0, 1.0)
-		put.call(["floor_lantern", "palm_b", "floor_lantern", "drum"][k % 4], slot - s * 0.112, 8.8, 0.45, 0.6, 1.0 if k % 4 != 1 else 0.85)
+		put.call("palm_a", slot + s * 0.13, 8.95, 0.42, 0.0, 0.76)  # small enough to leave the totem's face clear
+		put.call(["floor_lantern", "palm_b", "floor_lantern", "drum"][k % 4], slot - s * (0.112 if k % 4 != 1 else 0.125), 8.8, 0.45, 0.6, 1.0 if k % 4 != 1 else 0.62)
 		put.call("panel", slot - s * 0.16, 9.67, 2.6, 0.0, 1.0)
 		put.call("net", slot + s * 0.16, 9.6, 4.1, 0.0, 0.72)
 		put.call("barrel", slot + s * 0.15, 8.2, 5.4, 0.0, 1.0)
@@ -209,6 +211,7 @@ func _lights() -> void:
 	var top := _lamp(Vector3(0, 4.3, 0), Color("ffc890"), 8.0, 1.3)
 	top.shadow_enabled = true
 	top.shadow_blur = 1.5
+	top.light_cull_mask &= ~CANOPY_LAYER
 	for p in places("lamp_"):
 		_lamp(p.origin, Color("ffc08a"), 7.5, 1.5)
 	roof = OmniLight3D.new()  # up in the roof, for the walls and ceiling

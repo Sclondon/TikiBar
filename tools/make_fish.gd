@@ -41,11 +41,11 @@ func _initialize() -> void:
 			var kind: Array = fish[(shoal * 2 + (0 if way > 0 else 1)) % fish.size()] if shoal < 4 else fish[(shoal * 3) % fish.size()]
 			var a := TAU * (shoal + rng.randf() * 0.4) / 6
 			var r := rng.randf_range(13.0, 15.0) if way > 0 else rng.randf_range(16.0, 19.0)
-			var y := rng.randf_range(2.5, 3.4)
+			var y := rng.randf_range(2.6, 3.5)
 			for n in [3, 2, 4, 2, 3, 2][shoal]:
 				var b: float = a + rng.randf_range(-1.1, 1.1) / r
 				var p := Vector3(sin(b) * (r + rng.randf_range(-0.6, 0.6)), y + rng.randf_range(-0.6, 0.6), cos(b) * r)
-				tris += add(st, kind, p, b + (PI if way > 0 else 0.0), rng.randf_range(0.8, 1.15), rng.randf())
+				tris += add(st, kind, p, b + (PI if way > 0 else 0.0), rng.randf_range(1.0, 1.45), rng.randf())
 		var m := st.commit()
 		ResourceSaver.save(m, "res://models/fish_%s.res" % ("a" if way > 0 else "b"), ResourceSaver.FLAG_COMPRESS)
 		print("FISH triangles ", tris)

@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "storm"
 icon = "storm"
-lamps = 1.0
+lamps = 0.85
 lamp_colour = Color(1, 0.68, 0.4, 1)
-roof = 0.34
+roof = 0.28
 roof_colour = Color(0.55, 0.5, 0.62, 1)
 high = 0.12
 high_colour = Color(0.42, 0.56, 0.72, 1)

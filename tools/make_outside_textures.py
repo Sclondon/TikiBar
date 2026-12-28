@@ -79,11 +79,11 @@ sky = mix(sky, col("56707e"), np.clip((roll - 0.62) * 2.6, 0, 1) * body * (0.55 
 save("sky_storm", sky)
 
 # reef: deep blue at the foot, bright under the surface, with far reef heads in the haze
-sky = ramp(v, [(0.0, "0d3f7e"), (0.2, "1266b0"), (0.45, "1f8fd6"), (0.7, "4fc0ee"), (0.88, "a8ecff"), (1.0, "e6fdff")])
+sky = ramp(v, [(0.0, "0a3570"), (0.14, "0f549e"), (0.28, "1b84cc"), (0.42, "52c0ec"), (0.6, "a4eaff"), (1.0, "e6fdff")])
 sh = even(pnoise(H, W, 26, 60) + 0.5 * pnoise(H, W, 60, 120))
-sky = mix(sky, col("effeff"), np.clip((sh - 0.72) * 6, 0, 1) * np.clip((v - 0.7) / 0.2, 0, 1) * 0.7)
+sky = mix(sky, col("effeff"), np.clip((sh - 0.72) * 6, 0, 1) * np.clip((v - 0.36) / 0.2, 0, 1) * 0.6)
 x = np.arange(W) / W * math.tau
-for amp, base, c, seed in ((0.09, 0.2, "1a74b8", 1.0), (0.1, 0.12, "10589c", 4.0)):
+for amp, base, c, seed in ((0.07, 0.17, "1868ac", 1.0), (0.07, 0.1, "0d4c8c", 4.0)):
     hill = base + amp * (0.5 * np.sin(x * 3 + seed) + 0.3 * np.sin(x * 7 + seed * 2) + 0.12 * np.sin(x * 23) + 0.08 * np.sin(x * 41 + 1))
     sky = mix(sky, col(c), np.clip((hill[None, :] - v) * 60, 0, 1) * 0.8)
 save("sky_reef", sky)

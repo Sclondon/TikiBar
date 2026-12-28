@@ -39,8 +39,52 @@ Claude's arrangement for the last three (our pick, **not yet approved**; the num
   `decor.glb` (a library; `_furnish()` in bar_room.gd says where each thing goes and melts them by quarters of the room, so
   what is behind the camera is not drawn). Small things share one sheet, `textures/bits.png` (cells in `tools/bits_sheet.py`).
   Lamp light on the floor and tables is an added picture (`pool`), not real lights.
-- Still stand-ins: posts where the totems go (`blockout.glb`), the jukebox. Retired in place: `round_bar`, `totem`, `palm`.
-- Budget (Claude's pick, told to the orchestrator): about 120 draws, 280k triangles in view, game file under 11 MB.
+- Retired in place, out of the web export: `round_bar`, `totem`, `palm`, `blockout`, `jukebox` (the carved totems and jukebox replaced them).
+- Budget (Claude's pick, told to the orchestrator): about 130 draws in view, game file under 14 MB.
+
+## The moods (2026-12-28, branch `moods`, not live)
+
+The user's words: "we need port hole windows that we can put different scenes in the window, and a hologram jukebox
+projector to display different animated models that match the mood of the lighting, music, and outside scene". They were
+told the first three would be sunset lagoon, stormy night and deep sea and did not object. **Everything below is our pick,
+not theirs**, and nobody has listened to the music.
+
+- One mood = one file in `moods/` (`scripts/room_mood.gd`: light, outside, hologram, glow colour, music). A new one:
+  copy a file, change it, add its path to `Moods.LIST`, and give its button symbol to `tiki_icon.gd` and the button sheet.
+  `scripts/moods.gd` runs them: the light turns over 1.6 s, the portholes' glass clouds over while the view behind it is
+  swapped (0.6 s each way), the hologram sinks and rises, the music crossfades. Only the mood that is on is held in memory.
+- **Sunset lagoon**: the room's old warm light; low sun on one side, palm islands; a macaw in a hoop, turquoise; a slow
+  beguine in F (flute, marimba, harp, hand drums; small waves). **Stormy night**: lights low, heaving sea, rain falling and
+  on the glass, one slow far lightning glow every 9 to 17 s (never a flicker); an octopus, violet; cello and recorder in
+  D minor (rain, far thunder). **Deep sea**: blue room light against warm lanterns, coral, shafts of light, 32 fish, blue
+  light in the portholes and on the floor; a jellyfish, blue; chimes, harp and glass in three (bubbles).
+- From the bar the camera is always 12 m or more from a porthole and looks across the room through it, so outside is rings
+  of real geometry round the room (`tools/build_outside.py`): the near things at 11 to 17 m, the sky at 48 m. Sea and reef
+  floor rise away like a dish, or the horizon would hide below the porthole.
+- Holograms (`tools/build_holograms.py`) are the user's own creatures from GameCommon: sea nettle and Warren's octopus on a
+  small skeleton keyed in Blender as a 4 s loop, the scarlet macaw with its own clips. Fish: `tools/make_fish.gd`.
+- **Jukebox glow**: `Looks.set_glow(colour)` colours every material named in `Looks.GLOWS` (tubes, plate, beam).
+- **Totems** (`totem_a..d`, each twice) get one low warm light that only they are on (`TOTEM_LAYER`): it costs only where a
+  totem is drawn, and the carving needs a real light. The palms beside them are smaller so no frond crosses a face.
+  The light over the bottles no longer reaches the canopy (`CANOPY_LAYER`): so near, it made the straw outshine the hologram.
+- **Decision: two small shaders** (Claude's pick; the project had none). `shaders/hologram.gdshader`: brighter at the edges,
+  climbing bands, drawn up from the projector, and dimming what is behind it; a standard material can only add light, which
+  bright straw drowned. `shaders/outside.gdshader`: one program for sky, sea, islands, reef and fish, each with a picture and
+  numbers; waves, sway and tails must move live and are per-point sums. Rain, light shafts, sun and daylight are plain
+  materials whose picture slides or fades. **Warm-up**: every mood uses both shaders, and every other kind of material
+  is on screen from the first frame (the clouded glass, the beam, the daylight), so a first change compiles nothing new.
+  Keep it so: a new mood must reuse them. The practice followed: few shared materials with numbers, everything shown once
+  at the start.
+- **Sound**: `scripts/bar_sound.gd`, streamed (a loop unpacked is 27 MB), nothing before the first press. While the page is
+  hidden or the phone locked, a few lines in the export's `html/head_include` rest the page's sound and wake it again on
+  return or on the next touch. `output_latency.web` is 150 ms: only music plays, and it must ride over slow frames.
+  Made by `tools/make_music.js` with the user's audio workshop (`C:\Projects\AudioWorkshop`; CC0 samples from VCSL and
+  VSCO 2 CE, thanks to Versilian Studios, Sam Gossner, Ivy Audio and Simon Dalzell). Tunes written for this bar.
+- Mood and sound choice: `user://bar_room.cfg`, never the cocktails file. Tests set `main.moods.keep_in = ""`.
+- **Always-on buttons come from one picture** (`textures/buttons.png`, `tools/bake_buttons.gd`): drawn as shapes each cost
+  over 20 draws a frame. The card's own buttons still are (an open card is about 210 draws in all, as before the moods).
+- Cost, phone shape, opening view: 99 to 101 draws, 300k triangles (331k in the deep sea). Game file 13.5 MB. Turning off
+  shadow meshes, detail levels and tangents in the models' imports saved 3 MB of it; new models want the same.
 
 ## The round bar (built 2026-12-26, live 2026-12-27, layout stage)
 
@@ -68,15 +112,13 @@ Claude's picks for it (sizes, totems and drink rows are replaced by the finished
   would cost a phone too much.
 - A concept picture (`art/concept/`, not in git; its look approved 2026-12-28) shows the jukebox on the floor by the wall instead;
   from the opening view on a phone the bar would hide it there.
-- Eight portholes, real holes in the wall. The outside is dusk over the sea for now, only to have something there.
+- Eight portholes, real holes in the wall. What is outside belongs to the mood.
 
 How it is put together:
 - `scripts/bar_room.gd` builds the room (then from `models/round_bar.glb`) and stands separate models on its marked places
   (empties): `place_totem_0..3`, `place_palm_0..7`, `place_jukebox`, `place_hang_0..7` (canopy edge),
   `place_ceiling_0..7`, `drink_00..55`, `lamp_0..3`, `porthole_0..7`. `room.places("place_hang_")` gives them, turned
   to face outward (wall ones face the bar). `room.hologram` is where a hologram stands (0.8 m tall, 0.9 m wide).
-- **Swapping a stand-in**: replace `models/totem.glb`, `models/palm.glb` or `models/jukebox.glb` (keep the foot at the
-  origin and the front to Blender -Y; sizes in each build script's header). Copies are melted into one draw a material.
 - **Outside scene**: `room.outside.scene = <PackedScene>` swaps it (`scripts/outside_view.gd`; examples in
   `scenes/outside/`).
 - New models carry material names only; `scripts/looks.gd` gives each name its shared look, so a picture loads once. A
@@ -86,8 +128,6 @@ How it is put together:
 - New bottle kind: add a row at the end of `tools/bottle_kinds.py`, then run `make_bottle_atlas.py` and
   `build_bottles.py`.
 - Retired, kept in place, left out of the web export: `models/bar.glb`, `bar_*.png` and `tools/build_bar.py`.
-- Stand-ins: totems (the first bar's), thatch (better shape, old picture), palm pots with no palms, jukebox and its
-  beam, the outside scene, plain walls. Moods, music and holograms are not started.
 
 ## Claude's picks (not the user's: change freely if they say so)
 
@@ -116,7 +156,7 @@ on the left.
 - Models are Blender scripts (`tools/build_*.py`, shared `tools/tiki_shapes.py`), saved as
   editable .blend with every part separate, then joined one mesh per material for the .glb (about 14 draws for the
   round room). UVs are laid in the scripts (round and along poles, flat per face elsewhere).
-- All colour is in the tiling pictures in `textures/` (painted by `tools/make_textures.py`); no custom shaders at all.
+- All colour is in the tiling pictures in `textures/` (painted by `tools/make_textures.py`); no custom shaders but the two of the moods.
   Godot draws everything with StandardMaterial3D: the imported ones, one shared glass material, one liquid material
   per colour, one unshaded material for the lantern glass.
 - Pictures are imported as Basis Universal (`compress/mode=4` in `textures/*.import`): the web file is 7.5 MB instead of
