@@ -6,6 +6,7 @@ extends Control
 signal closed
 signal saved(drink: Dictionary)
 signal deleted(id: String)
+signal tried(drink: Dictionary)  # a choice made while editing, not saved: show it; after a cancel, the drink as it was
 signal rated(id: String, stars: int)
 
 const POLE := 22.0  # bamboo frame thickness
@@ -14,6 +15,7 @@ const PAD := 34.0
 var drink: Dictionary = {}
 var editing := false
 var _is_new := false
+var _was: Dictionary = {}  # as it stood when editing began
 
 var _scroll: ScrollContainer
 var _body: VBoxContainer
@@ -195,6 +197,7 @@ func _ask_delete() -> void:
 
 func edit_drink(d: Dictionary, is_new: bool) -> void:
 	drink = d.duplicate(true)
+	_was = d.duplicate(true)
 	editing = true
 	_is_new = is_new
 	_clear()
@@ -211,7 +214,7 @@ func edit_drink(d: Dictionary, is_new: bool) -> void:
 	_glass_strips.clear()
 	for set_: Array in [GlassKinds.TIKI, GlassKinds.CLASSIC]:
 		var strip := SymbolStrip.make(set_, 84)
-		strip.picked.connect(_pick_glass)
+		strip.picked.connect(func(kind: String): _pick_glass(kind); _try())
 		_glass_strips.append(strip)
 		glasses.add_child(strip)
 	_body.add_child(glasses)
@@ -265,6 +268,8 @@ func edit_drink(d: Dictionary, is_new: bool) -> void:
 	_footer.add_child(ok)
 	_garnish.text_changed.connect(func(_t): _show_dress())  # until it is chosen by hand, it follows the words
 	_method.text_changed.connect(_show_dress)
+	_garnish.focus_exited.connect(_try_words)
+	_method.focus_exited.connect(_try_words)
 	_pick_glass(drink["glass"])
 	_show_dress()
 	_bring_chosen.call_deferred()
@@ -367,6 +372,7 @@ func _pick_dress(id: String, row: String) -> void:
 							now["bits"].erase(other)
 		drink["dress"] = now
 	_show_dress()
+	_try()
 
 
 func _pick_paper(hexs: String) -> void:
@@ -374,6 +380,21 @@ func _pick_paper(hexs: String) -> void:
 	now["umbrella"] = hexs
 	drink["dress"] = now
 	_show_dress()
+	_try()
+
+
+## The drink as it would be if it were saved now.
+func trial() -> Dictionary:
+	return _collect()
+
+
+func _try() -> void:
+	tried.emit(trial())
+
+
+func _try_words() -> void:
+	if editing and is_inside_tree() and not _garnish.is_queued_for_deletion() and not DrinkDress.by_hand(drink):
+		_try()
 
 
 func _bring_chosen() -> void:
@@ -390,6 +411,7 @@ func _bring_chosen() -> void:
 
 func _pick_colour(hexs: String) -> void:
 	drink["colour"] = hexs
+	_try()
 	for i in _swatches.size():
 		_swatches[i].selected = DrinkBook.COLOURS[i] == hexs
 
@@ -422,6 +444,7 @@ func _save() -> void:
 	if _name_edit.text.strip_edges() == "":
 		return
 	var d := _collect()
+	editing = false
 	saved.emit(d)
 	show_drink(d)
 
@@ -430,7 +453,8 @@ func _cancel_edit() -> void:
 	if _is_new:
 		_on_close()
 	else:
-		show_drink(drink)
+		show_drink(_was)
+		tried.emit(drink)
 
 
 func _on_close() -> void:

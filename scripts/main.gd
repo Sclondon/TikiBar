@@ -53,6 +53,7 @@ func _ready() -> void:
 	hud.card.closed.connect(deselect)
 	hud.card.saved.connect(_on_saved)
 	hud.card.deleted.connect(_on_deleted)
+	hud.card.tried.connect(_on_tried)
 	hud.card.rated.connect(_on_rated)
 	hud.add_pressed.connect(_on_add)
 	hud.mood_pressed.connect(moods.next)
@@ -109,28 +110,59 @@ func _refresh_drinks() -> void:
 		if i >= _slots.size():
 			break
 		var d: Dictionary = book.drinks[i]
-		var node := Node3D.new()
-		node.set_meta("box", _box_of(d))
-		node.set_meta("drink", d)
-		node.position = _slots[i]
-		node.rotation.y = atan2(_slots[i].x, _slots[i].z) + (float(hash(d["id"]) % 1000) / 1000.0 - 0.5) * 0.6
-		node.scale = Vector3.ONE * glass_scale
-		node.set_meta("slot", _slots[i])
-		node.set_meta("yaw", node.rotation.y)
+		var node := _stand(d, i)
 		standing[d["id"]] = [node.transform, d]
-		add_child(node)
-		_drink_nodes[d["id"]] = node
 		if d["id"] == _selected:  # rated or edited while it is being shown: stay out where it is
 			node.position = _show_spot(_slots[i])
 			_take_off(d["id"])
 	_shelf.set_out(standing)
 	if hud:
 		hud.refresh_add(book.drinks.size() < max_drinks())
-	if _selected != "" and not hud.card.editing:  # the account may have sent a newer copy, or a deletion
+	if hud and hud.card.editing and _selected != "":  # the counter was set out afresh under a drink being edited
+		_on_tried(hud.card.trial())
+	elif _selected != "":  # the account may have sent a newer copy, or a deletion
 		if not _drink_nodes.has(_selected):
 			deselect()
 		elif not DrinkBook._same(book.find(_selected), hud.card.drink):
 			hud.card.show_drink(book.find(_selected))
+
+
+## Gives a drink its place on the counter.
+func _stand(d: Dictionary, i: int) -> Node3D:
+	var node := Node3D.new()
+	node.set_meta("box", _box_of(d))
+	node.set_meta("drink", d)
+	node.position = _slots[i]
+	node.rotation.y = atan2(_slots[i].x, _slots[i].z) + (float(hash(d["id"]) % 1000) / 1000.0 - 0.5) * 0.6
+	node.scale = Vector3.ONE * glass_scale
+	node.set_meta("slot", _slots[i])
+	node.set_meta("yaw", node.rotation.y)
+	add_child(node)
+	_drink_nodes[d["id"]] = node
+	return node
+
+
+## Shows a drink as it is being edited, over its card: nothing is saved. A new one floats over the place it will have.
+func _on_tried(d: Dictionary) -> void:
+	var id: String = d["id"]
+	if not _drink_nodes.has(id):
+		var i := book.drinks.size()
+		if i >= _slots.size():
+			return
+		_stand(d, i).position = _show_spot(_slots[i])
+	_make_over(id, d)
+	_frame(d)
+
+
+## Changes what a drink off the counter looks like.
+func _make_over(id: String, d: Dictionary) -> void:
+	var n: Node3D = _drink_nodes[id]
+	n.set_meta("drink", d)
+	n.set_meta("box", _box_of(d))
+	for c in n.get_children():
+		n.remove_child(c)
+		c.queue_free()
+	_take_off(id)
 
 
 ## The room a drink's vessel takes up, for taps: not its garnish, or the drinks beside a tall one would be hard to hit.
@@ -316,7 +348,12 @@ func select(id: String) -> void:
 		return
 	_take_off(id)
 	hud.show_card(d)
-	var n: Node3D = _drink_nodes[id]
+	_frame(d)
+
+
+## Brings the camera to a drink floating over its card.
+func _frame(d: Dictionary) -> void:
+	var n: Node3D = _drink_nodes[d["id"]]
 	var portrait := hud.is_portrait()
 	var shift := Vector2(0, 0.29) if portrait else Vector2(-0.2, 0.0)
 	var box := _box_of(d)
@@ -327,6 +364,13 @@ func select(id: String) -> void:
 
 
 func deselect() -> void:
+	if _drink_nodes.has(_selected):
+		var kept := book.find(_selected)
+		if kept.is_empty():  # never saved, or deleted
+			_drink_nodes[_selected].queue_free()
+			_drink_nodes.erase(_selected)
+		elif not DrinkBook._same(kept, _drink_nodes[_selected].get_meta("drink")):  # closed in the middle of an edit
+			_make_over(_selected, kept)
 	_selected = ""
 	cam.hold = false
 	hud.hide_card()
@@ -336,8 +380,11 @@ func deselect() -> void:
 func _on_add() -> void:
 	if book.drinks.size() >= max_drinks():
 		return
-	_selected = ""
-	hud.edit_new(DrinkBook.blank())
+	var d := DrinkBook.blank()
+	_selected = d["id"]
+	_turn = Vector2.ZERO
+	hud.edit_new(d)
+	_on_tried(d)
 
 
 func _on_saved(d: Dictionary) -> void:

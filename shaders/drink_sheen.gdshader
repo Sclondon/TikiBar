@@ -47,8 +47,10 @@ void fragment() {
 		}
 	} else if (kind == 1) {  // slush
 		float g = speck(spot * 900.0);
-		c = mix(c, vec3(0.93, 0.95, 0.97), 0.20 + 0.10 * g);
-		o = c * (0.76 + 0.36 * up) * (0.92 + 0.16 * g) + vec3(step(0.965, g) * 0.35) + c * edge * 0.25;
+		// lit through: white where it stands up to the light, the drink's own colour gathering in the folds and the depth
+		vec3 frost = mix(c, vec3(1.0), 0.50);
+		o = mix(c * 1.02 + 0.06 * frost, frost * 1.14, clamp(0.30 + 0.75 * (up - 0.35) + 0.10 * (g - 0.5), 0.0, 1.0));
+		o += frost * edge * 0.22 + vec3(step(0.972, g) * 0.30);
 	} else if (kind == 2) {  // ice: v = how far it stands out of the drink
 		vec3 bent = refract(-v, n, 0.76);
 		vec3 through = room(normalize(vec3(-bent.x * 2.0, -bent.y * 2.0, 0.5)));
@@ -60,6 +62,13 @@ void fragment() {
 		o = mix(c * 0.85, vec3(0.86, 0.93, 0.96), 0.16 + 0.25 * up * clamp(h, 0.0, 1.0)) * (0.60 + dot(through, vec3(0.42))) + off * (0.18 + 0.8 * edge) + vec3(glint * 0.6);
 	} else if (kind == 4) {  // metal
 		o = c * (off * 1.35 + vec3(0.10) + 0.16 * up) + vec3(glint * 0.30);
+	} else if (kind == 7) {  // crushed: every splinter catches the light in its own way
+		float high = floor(h) / 8.0;
+		float own = fract(h);
+		vec3 frost = mix(c, vec3(0.93, 0.98, 1.0), 0.30 + 0.42 * high);
+		vec3 deep = c * (0.62 + 0.35 * high);
+		o = mix(deep, frost * 1.12, clamp(0.18 + 0.55 * up * high + 0.62 * own, 0.0, 1.0));
+		o += off * (0.10 + 0.5 * edge) + vec3(smoothstep(0.90, 1.0, sin(own * 61.0 + (n.x * 1.3 + n.y) * 7.0)) * (0.25 + 0.45 * high));
 	} else {  // paper and wood, or plastic
 		o = c * (0.62 + 0.40 * up + 0.14 * facing);
 		if (kind == 6) {

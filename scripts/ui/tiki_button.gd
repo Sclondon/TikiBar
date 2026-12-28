@@ -13,6 +13,9 @@ var selected := false:
 		queue_redraw()
 var icon_colour := TikiStyle.CREAM
 var icon_filled := true
+var photo: Texture2D  # a picture to show instead of drawing: this button at photo_at, and below it the chosen one
+var photo_at := Vector2.ZERO
+var photo_px := 0.0
 
 ## The buttons that are always on screen come from one picture (tools/bake_buttons.gd draws it with the code below):
 ## drawn as shapes, each costs over twenty draws a frame. Their places in it, 4 x 2:
@@ -59,6 +62,10 @@ func _draw() -> void:
 			draw_circle(c - Vector2(r, r) * 0.22, r * 0.14, Color(1, 1, 1, 0.35))
 			return
 	var press := Vector2(0, s * 0.03) if down else Vector2.ZERO
+	if photo:  # a SymbolStrip has already drawn it, plain and chosen
+		draw_texture_rect_region(photo, Rect2(press, size), Rect2(photo_at + Vector2(0, floorf(photo_px * 1.1) if selected else 0.0), Vector2(photo_px, photo_px)),
+			Color(1.1, 1.1, 1.1) if is_hovered() else Color.WHITE)
+		return
 	var cell := SHEET.find(icon) if baked and not disabled and not selected and (kind == "coral") == (icon == "plus") else -1
 	if cell >= 0:
 		draw_texture_rect_region(SHEET_PICTURE, Rect2(c - Vector2(r, r) + press, Vector2(s, s)),

@@ -6,7 +6,8 @@
 #
 # How a mesh tells the two drink shaders what it is (scripts/drink_looks.gd), in its UV (v is 1 minus this in Godot):
 #   "drink_glass":  u = how thick the glass is there (0 a thin wall, 1 a solid base or stem)
-#   "drink_sheen":  u = what it is: 0 drink, 1 slush, 2 ice, 3 clear ice, 4 metal, 5 dull (paper, wood), 6 shiny (plastic)
+#   "drink_sheen":  u = what it is: 0 drink, 1 slush, 2 ice, 3 clear ice, 4 metal, 5 dull (paper, wood), 6 shiny (plastic),
+#                   7 crushed ice (v = how high in the heap in eighths, plus a splinter's own share of light)
 #                   v = 0..1 up the side of the drink, 1..2 from the middle of its surface to the edge
 #   vertex colour = its own colour (metal, paper...); the drink's kinds get the drink's colour in the game.
 import bpy, bmesh, json, math, os, sys
@@ -343,7 +344,7 @@ def silhouette(kind, g):
     pts = thin(out[1:] if out[0][0] == 0 else out, .0012)
     H = max(p[1] for p in out)
     W = 2 * max(p[0] for p in out) + (.034 if kind == "mule_mug" else 0)
-    k = 1 / max(H, W, .19)
+    k = 1 / (max(H, W) ** .6 * .245 ** .4)  # small ones look small, but not as small as they are
     dx = -.017 * k if kind == "mule_mug" else 0
     X = lambda x, z: [round(.5 + x * k + dx, 3), round(.5 + (H / 2 - z) * k, 3)]
     right = [X(x, z) for x, z in pts]

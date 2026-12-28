@@ -131,41 +131,6 @@ static func draw_icon(ci: CanvasItem, name: String, rect: Rect2, c: Color, line 
 			else:
 				ci.draw_line(at.call(0.64, 0.38), at.call(0.88, 0.62), c, w, true)
 				ci.draw_line(at.call(0.88, 0.38), at.call(0.64, 0.62), c, w, true)
-		"rocks":
-			_glass(ci, r, c, w, [Vector2(0.24, 0.3), Vector2(0.28, 0.86), Vector2(0.72, 0.86), Vector2(0.76, 0.3)], 0.5)
-		"highball":
-			_glass(ci, r, c, w, [Vector2(0.32, 0.1), Vector2(0.34, 0.9), Vector2(0.66, 0.9), Vector2(0.68, 0.1)], 0.3)
-		"coupe":
-			ci.draw_polyline(P.call([Vector2(0.14, 0.2), Vector2(0.24, 0.38), Vector2(0.4, 0.47), Vector2(0.6, 0.47),
-				Vector2(0.76, 0.38), Vector2(0.86, 0.2)]), c, w, true)
-			ci.draw_colored_polygon(P.call([Vector2(0.2, 0.3), Vector2(0.8, 0.3), Vector2(0.74, 0.38), Vector2(0.6, 0.45),
-				Vector2(0.4, 0.45), Vector2(0.26, 0.38)]), Color(c, 0.6))
-			ci.draw_line(at.call(0.5, 0.47), at.call(0.5, 0.84), c, w, true)
-			ci.draw_line(at.call(0.32, 0.86), at.call(0.68, 0.86), c, w, true)
-		"hurricane":
-			var outline := [Vector2(0.3, 0.08), Vector2(0.37, 0.25), Vector2(0.32, 0.42), Vector2(0.36, 0.6),
-				Vector2(0.46, 0.7), Vector2(0.54, 0.7), Vector2(0.64, 0.6), Vector2(0.68, 0.42), Vector2(0.63, 0.25), Vector2(0.7, 0.08)]
-			ci.draw_polyline(P.call(outline), c, w, true)
-			ci.draw_colored_polygon(P.call([Vector2(0.33, 0.33), Vector2(0.67, 0.33), Vector2(0.68, 0.42), Vector2(0.64, 0.6),
-				Vector2(0.54, 0.68), Vector2(0.46, 0.68), Vector2(0.36, 0.6), Vector2(0.32, 0.42)]), Color(c, 0.6))
-			ci.draw_line(at.call(0.5, 0.7), at.call(0.5, 0.86), c, w, true)
-			ci.draw_line(at.call(0.34, 0.88), at.call(0.66, 0.88), c, w, true)
-		"tiki_mug":
-			var body: PackedVector2Array = P.call([Vector2(0.26, 0.12), Vector2(0.22, 0.5), Vector2(0.27, 0.88), Vector2(0.73, 0.88),
-				Vector2(0.78, 0.5), Vector2(0.74, 0.12)])
-			ci.draw_colored_polygon(body, c)
-			var d := Color(c.darkened(0.6), 1.0)
-			ci.draw_rect(Rect2(at.call(0.33, 0.33), Vector2(0.12, 0.08) * s), d)
-			ci.draw_rect(Rect2(at.call(0.55, 0.33), Vector2(0.12, 0.08) * s), d)
-			ci.draw_rect(Rect2(at.call(0.46, 0.44), Vector2(0.08, 0.14) * s), d)
-			ci.draw_rect(Rect2(at.call(0.34, 0.64), Vector2(0.32, 0.1) * s), d)
-			for i in 3:
-				ci.draw_line(at.call(0.42 + i * 0.08, 0.64), at.call(0.42 + i * 0.08, 0.74), c, w * 0.4)
-		"coconut":
-			ci.draw_colored_polygon(P.call([Vector2(0.12, 0.42), Vector2(0.88, 0.42), Vector2(0.82, 0.62), Vector2(0.66, 0.8),
-				Vector2(0.5, 0.85), Vector2(0.34, 0.8), Vector2(0.18, 0.62)]), c)
-			ci.draw_line(at.call(0.14, 0.42), at.call(0.86, 0.42), c.lightened(0.5), w * 0.8, true)
-			ci.draw_line(at.call(0.6, 0.4), at.call(0.72, 0.1), c, w * 0.6, true)
 		_:
 			ci.draw_circle(at.call(0.5, 0.5), s * 0.3, c)
 
@@ -189,14 +154,3 @@ static func _wave(ci: CanvasItem, r: Rect2, y: float, half: float, c: Color, w: 
 	for i in 17:
 		pts.append(Vector2(0.5 - half + half * i / 8.0, y + 0.025 * sin(i * TAU / 8)))
 	ci.draw_polyline(_pts(r, pts), c, w, true)
-
-
-static func _glass(ci: CanvasItem, r: Rect2, c: Color, w: float, outline: Array, fill: float) -> void:
-	var pts := _pts(r, outline)
-	ci.draw_polyline(pts, c, w, true)
-	var y0: float = lerp(outline[1].y, outline[0].y, fill)
-	var t: float = inverse_lerp(outline[1].y, outline[0].y, y0)
-	var lx: float = lerp(outline[1].x, outline[0].x, t)
-	var rx: float = lerp(outline[2].x, outline[3].x, t)
-	ci.draw_colored_polygon(_pts(r, [Vector2(lx + 0.03, y0), Vector2(outline[1].x + 0.03, outline[1].y - 0.03),
-		Vector2(outline[2].x - 0.03, outline[2].y - 0.03), Vector2(rx - 0.03, y0)]), Color(c, 0.6))

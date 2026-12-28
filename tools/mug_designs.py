@@ -226,10 +226,26 @@ def coconut(cell):
     top = .1185 + .0013 * np.sin(th * 3 + 1) + .0008 * np.sin(th * 7)
     c.cut((s, np.broadcast_to(top - z, c.D.shape).astype(np.float32)), k=.0012)
     c.cut((s, np.broadcast_to(z - .0012, c.D.shape).astype(np.float32)))
-    for a, h in ((-.17, .062), (.17, .062), (0, .040)):  # the three eyes
-        p = (.083 * np.sin(a) * .985, -.083 * np.cos(a) * (.985 if h > .05 else .90), h)
-        c.add(c.ell(p, (.0098, .0045, .0098)), "4f2d17", k=.004)
-        c.cut(c.ell((p[0] * 1.05, p[1] * 1.05, h), (.0062, .0062, .0066)), "1f0f07", .9, k=.003)
+    # its own three eyes: small round pits close together low on one side, one soft and pale, two hard and dark, with the
+    # ridges of the shell running to them (one above two, off the middle: two above one read as a skull)
+    eyes = []
+    for a, h, soft in ((.62, .0530, True), (.50, .0330, False), (.74, .0345, False)):
+        lat = np.arcsin((h - .076) / .080)
+        out = np.array([np.cos(lat) * np.sin(a), -np.cos(lat) * np.cos(a), np.sin(lat)])
+        q = np.array([0, 0, .076]) + out * (.083, .083, .080)
+        R, nn = facing(out)
+        c.add(c.ell(q - nn * .0012, (.0086, .0086, .0028), R), "7a4d2a", k=.004)
+        c.cut(c.ell(q + nn * .0016, (.0056, .0056, .0030), R), "a87c4e" if soft else "4a2a16", .8, k=.0016)
+        eyes.append(q)
+    mid = np.mean(eyes, 0)
+    for t in (.3, 2.4, 4.5):
+        p = []
+        for k in (.018, .034, .055, .080):
+            v = mid - [0, 0, .076] + (np.array([np.cos(.62), np.sin(.62), 0]) * np.cos(t) + np.array([0, 0, 1]) * np.sin(t)) * k
+            v = v / np.linalg.norm(v / (.083, .083, .080))
+            p.append((*(np.array([0, 0, .076]) + v), .0024 * (1 - k / .10)))
+        if max(q[2] for q in p[:3]) < .112:
+            c.add(c.chain(p, pad=.003), k=.004)
 
     def husk(p, col):
         r = np.hypot(p[:, 0], p[:, 1])
@@ -421,6 +437,8 @@ def parrot_mug(cell):
     rows = (("2456b8", .078, .014, 7, .0084, .0050, 1.35, 2.55), ("e8b32a", .104, .058, 7, .0092, .0080, 1.25, 2.30), ("d8301f", .126, .088, 6, .0100, .0110, 1.20, 2.00))
     for sx in (-1, 1):
         c.add(c.chain([(sx * .040, .006, .112, .010), (sx * .046, .012, .085, .013), (sx * .042, .020, .050, .011), (sx * .034, .030, .026, .006)]), "a81e18", k=.006)
+        c.add(c.chain([(sx * .036, -.004, .124, .012), (sx * .046, .008, .118, .0125), (sx * .042, .026, .110, .0125), (sx * .032, .038, .098, .011),
+                       (sx * .030, .040, .070, .012), (sx * .026, .040, .042, .009)]), "c8281e", k=.010)  # shoulders, so no gap shows behind the wings
         for col, za, zb, n, w, out, a0, a1 in rows:
             for i in range(n):
                 t = i / (n - 1)

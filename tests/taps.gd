@@ -248,3 +248,47 @@ func _strips(id: String) -> void:
 	_check("a choice of garnish is kept as made by hand", DrinkDress.by_hand(card.drink) and "cherry" in card.drink["dress"]["bits"])
 	card._pick_dress("auto", "ice")
 	_check("the sparkles give it back to its words", not DrinkDress.by_hand(card.drink))
+	await _trying(id)
+
+
+## The drink over the card follows every choice while it is edited, and nothing is saved until the tick.
+func _trying(id: String) -> void:
+	var card: DrinkCard = main.hud.card
+	var saved: Dictionary = main.book.find(id).duplicate(true)
+	card.show_drink(saved)
+	main._on_tried(saved)
+	card.edit_drink(saved, false)
+	var look := func() -> Array: return main._drink_nodes[id].get_children().map(func(c): return (c as MeshInstance3D).mesh.get_faces().size())
+	var before: Array = look.call()
+	var steps := []
+	card._glass_strips[0].picked.emit("parrot_mug")
+	steps.append([look.call(), main._drink_nodes[id].get_meta("drink")["glass"] == "parrot_mug"])
+	card._pick_colour(DrinkBook.COLOURS[7])
+	steps.append([look.call(), main._drink_nodes[id].get_meta("drink")["colour"] == DrinkBook.COLOURS[7]])
+	for pick: Array in [["cubes", "ice"], ["cherry", "garnish"], ["umbrella", "extras"]]:
+		card._dress_strips[pick[1]].picked.emit(pick[0])
+		var d: Dictionary = main._drink_nodes[id].get_meta("drink")
+		steps.append([look.call(), d["dress"]["ice"] == pick[0] or pick[0] in d["dress"]["bits"]])
+	_check("the drink above the card follows glass, colour, ice, garnish and umbrella at once",
+		steps.all(func(s): return s[1]) and steps[0][0] != before and steps[3][0] != steps[2][0] and steps[4][0] != steps[3][0])
+	_check("and nothing is saved by it", DrinkBook._same(main.book.find(id), saved))
+	card._cancel_edit()
+	_check("cancel puts it back", look.call() == before and DrinkBook._same(card.drink, saved))
+	card.edit_drink(saved, false)
+	card._pick_dress("auto", "ice")
+	card._garnish.grab_focus()
+	card._garnish.text = "Orchid"
+	card._garnish.release_focus()
+	_check("garnish typed on automatic shows when the field is left", main._drink_nodes[id].get_meta("drink")["garnish"] == "Orchid")
+	card._on_close()
+	await create_timer(1.5).timeout
+	_check("closed in the middle of an edit, the saved drink stands on the counter", DrinkBook._same(main._drink_nodes[id].get_meta("drink"), saved) and main._drink_nodes[id].get_child_count() == 0)
+	var many: int = main._drink_nodes.size()
+	main._on_add()
+	await create_timer(0.3).timeout
+	card._glass_strips[1].picked.emit("martini")
+	var fresh: String = card.drink["id"]
+	_check("a new drink floats there from the start", main._drink_nodes.size() == many + 1 and main._drink_nodes[fresh].get_child_count() > 0)
+	card._cancel_edit()
+	await create_timer(0.3).timeout
+	_check("and is gone when it is cancelled", main._drink_nodes.size() == many and main.book.find(fresh).is_empty())

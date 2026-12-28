@@ -222,7 +222,7 @@ static func _arrange(out: Array, kind: String, wears: Dictionary, c: Color, tag:
 			top = func(q: float) -> float: return 0.0135 if q < 0.75 else 0.0
 		"crushed":
 			var up := minf(r, 0.050) * 0.86
-			put.call("ice_crushed", Basis.from_scale(Vector3((r - 0.0008) * oval.x, up, (r - 0.0008) * oval.z)), mid + Vector3(0, z, 0), c, 2)
+			put.call("ice_crushed", Basis.from_scale(Vector3((r - 0.0008) * oval.x, up, (r - 0.0008) * oval.z)), mid + Vector3(0, z, 0), c, 7)
 			top = func(q: float) -> float: return up * 0.46 * pow(maxf(0.0, 1.0 - q * q), 0.8)
 		"frozen":
 			var up := minf(r, 0.046) * (0.62 if cone == 0.0 else 0.35)

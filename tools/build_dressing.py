@@ -17,7 +17,7 @@ sys.path.insert(0, HERE)
 import tiki_shapes as S
 from outline_kit import outline
 
-DRINK, SLUSH, ICE, CLEAR, METAL, DULL, SHINY = range(7)
+DRINK, SLUSH, ICE, CLEAR, METAL, DULL, SHINY, CRUSHED = range(8)
 WHITE = (1, 1, 1)
 CREAM, WOOD, CORAL, AMBER = (.96, .91, .78), (.80, .62, .36), (.88, .25, .20), (.95, .56, .10)
 S.clear_scene()
@@ -127,7 +127,8 @@ def crushed(name, rings, segs, shards, seed=4):
             z = .46 * (1 - q ** 2) ** .8 + (r.uniform(-.055, .075) if i else -.06)
             ring.append((rr * math.sin(a), -rr * math.cos(a), z))
         G.append(ring)
-    h = lambda p: min(1., .25 + p[2] * 2.2)
+    # each splinter carries one number: how high it lies in the heap (whole eighths) and its own share of light (the rest)
+    lay = lambda q: math.floor(min(.99, .20 + np.mean([p[2] for p in q]) * 1.75) * 8) + r.uniform(.02, .97)
     for i in range(rings):
         A, B = G[i], G[i + 1]
         n = len(A)
@@ -140,7 +141,7 @@ def crushed(name, rings, segs, shards, seed=4):
             else:
                 t = [(A[j], A[k], B[k]), (A[j], B[k], B[j])]
             for q in t:
-                b.face(q, ICE, v=[h(p) for p in q], smooth=False)
+                b.face(q, CRUSHED, v=lay(q), smooth=False)
     for i in range(shards):
         a, q = r.uniform(0, math.tau), r.uniform(.05, .82) ** .7
         c = Vector((q * math.sin(a), -q * math.cos(a), .46 * (1 - q ** 2) ** .8 + .03))
@@ -148,7 +149,7 @@ def crushed(name, rings, segs, shards, seed=4):
         s = r.uniform(.07, .13)
         P = [c + R @ (Vector(p) * s) for p in ((1, .1, 0), (-.9, .2, .1), (0, .8, 0), (.1, -.8, .1), (.1, 0, .75), (0, .1, -.7))]
         for f in ((0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)):
-            b.face([P[j] for j in f], ICE, v=[h(P[j]) for j in f], smooth=False)
+            b.face([P[j] for j in f], CRUSHED, v=lay([P[j] for j in f]), smooth=False)
     return b.build(name, tint=True, angle=1)
 
 

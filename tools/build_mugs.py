@@ -534,6 +534,12 @@ def join():
         data.append((fn.__name__, d, (x, y)))
         infos[fn.__name__] = json.loads(str(d["info"]))
         infos[fn.__name__]["outline"] = outline(d["V_hi"], d["F_hi"], d["U_hi"], d["C"], .19, .68, 60)
+        if fn.__name__ == "barrel_mug":  # its hoops, drawn plainly
+            H, k = .1745, 1 / .19
+            R = lambda z: (.0505 + .0085 * math.sin(math.pi * z / .174) ** .8 + .001) * k
+            infos[fn.__name__]["outline"]["cuts"] = [[[round(.5 + s * R(z), 3), round(.5 + (H / 2 - z) * k, 3)] for s, z in ((-1, a), (1, a), (1, b), (-1, b))]
+                                                     for a, b in ((.010, .022), (.042, .054), (.120, .132), (.152, .164))] + [
+                [[round(.5 + x + w, 3), round(.5 + (H / 2 - z) * k, 3)] for w, z in ((-.009, .058), (.009, .058), (.009, .116), (-.009, .116))] for x in (-.16, 0, .16)]
     r = resized(relief, 704)
     r /= np.linalg.norm(r, axis=-1, keepdims=True)
     mat = material(picture("tiki_mugs", resized(colour, 1408), os.path.join(ROOT, "textures", "tiki_mugs.png")),

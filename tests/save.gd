@@ -288,6 +288,8 @@ func _run() -> void:
 			["Shake without ice, then with ice. Strain.", "3 coffee beans", "none", ["coffee_beans"]]]:
 		var got := DrinkDress.of({"id": "x", "method": t[0], "garnish": t[1], "ingredients": []})
 		check("\"%s\" / \"%s\"" % [t[0], t[1]] + ("" if got["ice"] == t[2] and got["bits"] == t[3] else "  got %s %s" % [got["ice"], got["bits"]]), got["ice"] == t[2] and got["bits"] == t[3])
+	var volcano := DrinkDress.of({"id": "v", "glass": "volcano_bowl", "method": "Pour over ice.", "garnish": "Mint sprig, spent lime shell"})
+	check("a volcano bowl with mint and a lime shell wears just those", volcano["bits"] == ["lime_shell", "mint_sprig"] and volcano["ice"] == "cubes")
 	check("a choice by hand beats the words, even choosing nothing", DrinkDress.of({"garnish": "Mint", "dress": {"ice": "none", "bits": []}})["bits"].is_empty())
 	check("dressing a drink by its words saves nothing", not DrinkBook.seeds()[0].has("dress") and not device().book.touched())
 

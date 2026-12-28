@@ -1,7 +1,7 @@
 extends SceneTree
 ## The drinks' glasses, in a real window, on a scratch list: what a full counter of 56 mixed drinks costs, the line-ups,
 ## cards and the picker. Never touches the real list.
-##   godot --path . --audio-driver Dummy --position 400,1500 --resolution 390x844 -s res://tests/glasses.gd -- --out=<dir> --list=<an empty folder> --do=open,cost,full,line,cards,picker [--cards=rocks,coupe]
+##   godot --path . --audio-driver Dummy --position 400,1500 --resolution 390x844 -s res://tests/glasses.gd -- --out=<dir> --list=<an empty folder> --do=open,cost,full,moods,line,cards,starters,fit,dressed,picker [--cards=rocks,coupe]
 
 var out := ""
 var main: Node
@@ -66,6 +66,7 @@ func _run() -> void:
 		quit(1)
 		return
 	DirAccess.make_dir_recursive_absolute(out)
+	main.moods.keep_in = ""  # never the user's own choice
 	root.add_child(main)
 	await create_timer(1.2).timeout
 	main.hud.hint.visible = false
@@ -91,6 +92,21 @@ func _run() -> void:
 			await create_timer(1.0).timeout
 			await _snap("full_close")
 			main.cam.overview()
+	if "moods" in want:  # what the joined room costs: six drinks, and a full dressed counter
+		for id: String in ["sunset", "storm", "deep"]:
+			main.moods.go(id)
+			await create_timer(3.0).timeout
+			_fill(DrinkBook.seeds())
+			await _cost(id + " six")
+			_fill(every)
+			var most := [0, 0]
+			for y in [0, 90, 180, 270]:
+				main.cam.yaw = deg_to_rad(y)
+				await create_timer(0.35).timeout
+				most[0] = maxi(most[0], int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+				most[1] = maxi(most[1], int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+			print("COST %s full, the dearest of four sides: draws %d triangles %d" % [id, most[0], most[1]])
+			main.cam.yaw = 0.0
 	if "line" in want:
 		await _line("tiki", GlassKinds.TIKI)
 		await _line("classic", GlassKinds.CLASSIC)
@@ -132,6 +148,8 @@ func _run() -> void:
 			if not kinds.is_empty() and not job[0] in kinds:
 				continue
 			var d := _drink(3, job[0])
+			d["garnish"] = ""  # these are dressed by hand, not by words
+			d["method"] = "Dressed by hand."
 			d["dress"] = {"ice": job[1], "bits": job[2], "umbrella": DrinkDress.PAPERS[job[2].size() % 6]}
 			_fill([d])
 			main.select(d["id"])
@@ -151,6 +169,7 @@ func _run() -> void:
 			main.hud.card.edit_drink(every[at], false)
 			await create_timer(0.8).timeout
 			await _snap("picker_%d" % at)
+			await _cost("editing")
 	print("GLASSES done")
 	quit()
 
