@@ -81,6 +81,9 @@ func _ready() -> void:
 ## drawn, so it can fade off the bar.
 func _lift_totem() -> void:
 	if OS.has_feature("web"):
+		var until := Time.get_ticks_msec() + 6000  # (and the drinks are on it, if they are to be had soon)
+		while book.drinks.is_empty() and not link.answered and Time.get_ticks_msec() < until:
+			await get_tree().process_frame
 		for i in 3:
 			await RenderingServer.frame_post_draw
 		JavaScriptBridge.eval("window.barOpen && window.barOpen()", true)
@@ -116,6 +119,10 @@ func _build_world() -> void:
 
 
 func _refresh_drinks() -> void:
+	var turned: bool = hud.card.read_only == book.mine  # the owner, as it turns out, or not any more
+	hud.card.read_only = not book.mine
+	if turned and hud.card.editing:
+		deselect()
 	for n in _drink_nodes.values():
 		n.queue_free()
 	_drink_nodes.clear()
@@ -140,7 +147,7 @@ func _refresh_drinks() -> void:
 	elif _selected != "":  # the account may have sent a newer copy, or a deletion
 		if not _drink_nodes.has(_selected):
 			deselect()
-		elif not DrinkBook._same(book.find(_selected), hud.card.drink):
+		elif turned or not DrinkBook._same(book.find(_selected), hud.card.drink):
 			hud.card.show_drink(book.find(_selected))
 
 
@@ -517,7 +524,7 @@ func deselect() -> void:
 
 
 func _on_add() -> void:
-	if book.drinks.size() >= max_drinks():
+	if not book.mine or book.drinks.size() >= max_drinks():
 		return
 	var d := DrinkBook.blank()
 	_selected = d["id"]

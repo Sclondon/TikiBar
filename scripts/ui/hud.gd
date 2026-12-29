@@ -18,6 +18,8 @@ var hint: TikiIcon
 var dev: DevPanel
 
 var _corner_taps: Array = []
+var _up := false
+var _mine := false
 var _hint_t := 0.0
 
 
@@ -117,7 +119,9 @@ func _show_buttons() -> void:
 	var clear := not menu.up() or not is_portrait()
 	mood_button.visible = clear
 	sound_button.visible = clear
-	add_button.visible = not menu.up()
+	_up = menu.up()
+	_mine = main.book.mine
+	add_button.visible = _mine and not _up
 
 
 func show_mood(icon: String, sound_on: bool) -> void:
@@ -158,7 +162,7 @@ func hide_hint() -> void:
 
 
 func _process(delta: float) -> void:
-	if add_button.visible == menu.up():  # the card has just gone, or come
+	if _up != menu.up() or _mine != main.book.mine:  # the card has just gone, or come; or we know now who this is
 		_show_buttons()
 	_hint_t += delta
 	if hint.visible:

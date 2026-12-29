@@ -127,6 +127,8 @@ func _ready() -> void:
 	reset.tooltip_text = "Mai Tai, Zombie, Painkiller, Jungle Bird, Navy Grog and Daiquiri go back to how they first were " \
 		+ "(changes to those six are lost). Every other drink stays."
 	reset.pressed.connect(func(): main.book.restore_seeds())
+	reset.visible = main.book.mine
+	main.book.changed.connect(func(): reset.visible = main.book.mine)
 	v.add_child(reset)
 
 

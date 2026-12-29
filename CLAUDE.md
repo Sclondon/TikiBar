@@ -340,7 +340,24 @@ on the left.
   `tools/patch_web_gl.js` after every export. Saving checked in headless Chrome inside an iframe: the file lands in
   IndexedDB (`/userfs/godot/app_userdata/Tiki Bar/cocktails.json`).
 
-## Saving to the account (2026-12-26: the user asked for it; the rules are Claude's)
+## One bar for everybody (2026-12-30, built, not live yet)
+
+The user's words: "It shouldn't be per account, everyone should see the recipes that I get to make". Our reading: he alone adds, edits,
+deletes and stars; everybody else sees his drinks and opens their cards, with no plus, pencil, bin or stars to tap (his stars show if given).
+
+- **Who the owner is** is the server's to say: his account id in `TIKI_BAR_OWNER_ID` (a Railway variable, beside the site's
+  `ADMIN_USER_IDS`; `server/utils/tikiBarOwner.js`). Not a username (it can be changed, then taken) and not "an admin" (there are others).
+- `GET /tiki-bar/drinks` gives anybody the drinks of the owner's save and whether they are the owner. `PUT /pet-save/tikibar` is refused (403)
+  to everybody else. The owner's saving is as below: same table, same joining, so nothing had to be moved.
+- In the game: `DrinkBook.mine`. In the browser it is false until the page says `owner: true`; while false nothing can be changed, saved or sent.
+  A new drink field must also be let through by `publicDrinks` in the site's `server/routes/tikiBar.js`, or visitors will not get it.
+- Not fetched: the last list shown on that device, or an empty counter; asked again every 20 s. Starters only when the owner has saved nothing.
+- Visitors' own lists from before stay on their accounts and devices, unread. One exception: a list made signed out on a device where the
+  owner later signs in joins his (it cannot be told from his own).
+- **Going live, in this order**: the Railway variable, the site (its `?v=` is this game's commit), then the game. The old game works with the
+  new site; the new game with the old site shows everybody the starters (and changes nothing).
+
+## Saving to the owner's account (2026-12-26: the user asked for it; the rules are Claude's)
 
 - Path: `drink_book.gd` -> `account_link.gd` -> window messages -> the site's `src/pages/TikiBar/page.tsx` ->
   `usePetSave(session, "tikibar", 0)` -> `/pet-save/tikibar` (table `pet_saves`, one JSON for each account).
@@ -348,7 +365,8 @@ on the left.
   again every 20 s. Each drink carries `edited` (ms; 0 = an untouched starter). Joining: the newest copy of a drink
   wins; one found on only one side is kept, except untouched starters, which never add to an account's list.
 - `deleted` holds which edit was thrown away, not when: a deletion never takes a copy edited since on another device.
-- Files: `cocktails.json` (signed out), `cocktails_<account>.json`, `cocktails_last.json` (whose to show at start). The
+- Files: `cocktails.json` (signed out), `cocktails_<account>.json`, `cocktails_last.json` (whose the desktop build shows),
+  `cocktails_bar.json` (the bar as last shown here). The
   signed-out list goes to the first account to sign in on that browser and is then marked `claimed_by`. Version 1 files
   (no edit times) are compared with the starters, so never change a starter's text without keeping the old one to compare.
 - Why joined drink by drink and not "last save wins": an old tab on a phone would wipe what was added on the PC. The game

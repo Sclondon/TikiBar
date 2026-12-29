@@ -1,11 +1,14 @@
 class_name AccountLink
 extends Node
-## Keeps the DrinkBook on the player's account through the page the game is shown in (the site's /tiki-bar, also what the
+## Fetches the bar's drinks, and keeps the owner's DrinkBook on his account, through the page the game is shown in (the site's /tiki-bar, also what the
 ## arcade cart opens). Window messages:
-##   game -> page   {type: "TIKIBAR_HELLO"}: whose list is it? Asked at start, when the page comes back to the front or
+##   game -> page   {type: "TIKIBAR_HELLO"}: what is on the bar, and is this its owner? Asked at start, when the page comes back to the front or
 ##                  online, and again after a while when the list could not be fetched
-##   page -> game   {type: "TIKIBAR_ACCOUNT", who: <account id, or "">, save: <their list, or null>, failed: <bool>}
-##   game -> page   {type: "TIKIBAR_SAVE", who: <account id>, save: <the whole list>}: after every change
+##   page -> game   to the owner: {type: "TIKIBAR_ACCOUNT", owner: true, who: <account id>, save: <his list, or null>}
+##                  to anybody else: {type: "TIKIBAR_ACCOUNT", owner: false, drinks: <the owner's, or null if he has saved none>}
+##                  either with failed: true when it could not be fetched
+##   game -> page   {type: "TIKIBAR_SAVE", who: <account id>, save: <the whole list>}: after every change by the owner
+## Only an answer that says `owner` makes the list one to change (and the server takes it from nobody else).
 ## Nothing is sent until the account's own list has been fetched and taken in, so a list that could not be fetched is
 ## never written over. Only the page the game is in is listened to, and only when it is the site or this machine.
 
@@ -14,6 +17,7 @@ const TRY_AGAIN := 20.0  # seconds
 
 var book: DrinkBook
 var hosted := false  # inside another page
+var answered := false  # the page has said something, if only that it could not find out
 var linked := false  # the account's list has been taken in: changes go up
 var posted: Array[Dictionary] = []  # what was said, where there is no browser to carry it (the tests)
 
@@ -23,7 +27,11 @@ var _again := 0.0
 
 func _ready() -> void:
 	book.kept.connect(send)
-	if not OS.has_feature("web") or not JavaScriptBridge.eval("window.parent !== window", true):
+	if not OS.has_feature("web"):
+		return
+	if not JavaScriptBridge.eval("window.parent !== window", true):  # opened by itself: there is no page to ask
+		answered = true
+		book.visit(DrinkBook.seeds())
 		return
 	hosted = true
 	_callback = JavaScriptBridge.create_callback(_on_message)
@@ -82,11 +90,19 @@ func receive(said: Dictionary) -> void:
 		return
 	_again = 0.0
 	linked = false
+	answered = true
 	var who := str(said.get("who", ""))
-	if who == "":  # signed out: this device's copy goes on
+	var failed: bool = said.get("failed", false) == true
+	if said.get("owner") != true or who == "":
+		if failed:
+			_again = TRY_AGAIN
+			if book.mine and who == book.who:  # the owner a moment ago: he still is, as far as anyone knows
+				return
+		var list: Variant = said.get("drinks")
+		book.visit(null if failed else DrinkBook.seeds() if list == null else list)
 		return
 	book.switch_to(who)
-	var answer: String = "bad" if said.get("failed", false) else book.take_account(said.get("save"))
+	var answer: String = "bad" if failed else book.take_account(said.get("save"))
 	if answer == "bad":
 		_again = TRY_AGAIN
 		return

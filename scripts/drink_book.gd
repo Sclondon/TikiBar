@@ -1,12 +1,15 @@
 class_name DrinkBook
 extends RefCounted
-## The list of cocktails, kept on this device (on the web in IndexedDB) and, in the site's page while signed in, on
-## the player's account too (AccountLink carries it). A first visit starts from a few classic tiki drinks (Claude's
-## pick), which can be edited or deleted like any other.
+## The list of cocktails. There is one bar, its owner's, and everybody sees the drinks on it. Only the owner changes them:
+## his list is kept on this device (on the web in IndexedDB) and on his account (AccountLink carries it). Everybody else
+## is a visitor (`mine` is false): the list is only looked at, and nothing of theirs is touched, read or sent. In the
+## browser everybody is a visitor until the site's page says this is the owner. A list never yet saved is a few classic
+## tiki drinks (Claude's pick), which the owner can edit or delete like any other.
 ##
-## Files, all in `dir`: cocktails.json is the list of someone never signed in here; cocktails_<account>.json is this
-## device's copy of an account's list; cocktails_last.json says whose copy to show before the page has answered, or when
-## signed out or offline. A list made signed out goes to the first account that signs in here and to no other.
+## Files, all in `dir`: cocktails_<account>.json is this device's copy of the owner's list; cocktails.json is one made
+## here signed out, before there was one bar for everybody: it goes into the owner's when he signs in here, once;
+## cocktails_last.json says whose copy the desktop build shows; cocktails_bar.json is the bar as last shown
+## here, for until it is fetched, or when it cannot be. Visitors' own lists from before are left where they are.
 ##
 ## So that two devices never lose each other's work, every drink has the time it was last edited (`edited`, ms; 0 is a
 ## starter nobody has touched) and every deleted one leaves behind which edit of it was thrown away (`deleted`), so a
@@ -25,7 +28,8 @@ const COLOURS := ["#d8892f", "#f0b84a", "#f1dfa6", "#e0e6c0", "#d24a2e", "#a3253
 var drinks: Array = []  # of Dictionary: id, name, glass, colour, ingredients [{amount, item}], method, garnish, notes, rating, edited
 var deleted := {}  # id -> the `edited` of the copy that was deleted
 var dir := "user://"  # the tests use a folder of their own
-var who := ""  # whose copy this is: an account's id, or "" for somebody never signed in here
+var who := ""  # whose copy this is: an account's id, or "" for one made signed out
+var mine := not OS.has_feature("web")  # this is the owner: the list can be changed
 
 var _account_time := 0  # the newest save the account is known to hold: ours must be later, or it is turned away
 
@@ -33,12 +37,20 @@ var _account_time := 0  # the newest save the account is known to hold: ours mus
 # ---------------------------------------------------------------- this device's copy
 
 func load_or_seed() -> void:
+	if not mine:
+		drinks = _last_shown()
+		deleted = {}
+		return
 	var last := _read(dir.path_join("cocktails_last.json"))
 	who = str(last.get("who", ""))
 	_open(_path(who))
 
 
 func save() -> bool:
+	if not mine:
+		return false
+	if who != "":  # (as anybody sees it: what shows here until the page has said this is the owner)
+		_write(dir.path_join("cocktails_bar.json"), {"drinks": drinks})
 	return _write(_path(who), {"version": 2, "drinks": drinks, "deleted": deleted})
 
 
@@ -50,6 +62,8 @@ func find(id: String) -> Dictionary:
 
 
 func put(d: Dictionary) -> void:
+	if not mine:
+		return
 	d = _clean(d)
 	var old := find(d["id"])
 	if not old.is_empty() and _same(old, d):
@@ -73,7 +87,7 @@ func rate(id: String, stars: int) -> void:
 
 func remove(id: String) -> void:
 	var d := find(id)
-	if d.is_empty():
+	if d.is_empty() or not mine:
 		return
 	drinks.erase(d)
 	deleted[id] = int(d["edited"])
@@ -91,7 +105,38 @@ func touched() -> bool:
 	return not deleted.is_empty() or drinks.any(func(d): return int(d["edited"]) > 0)
 
 
-# ---------------------------------------------------------------- the account
+# ---------------------------------------------------------------- a visitor
+
+## The bar as anybody sees it: `list` is the owner's drinks, or null when they could not be fetched (then those last
+## shown here stay, or an empty counter). The owner's own files are left alone.
+func visit(list: Variant) -> void:
+	var before := "" if mine else _text(drinks, {})
+	mine = false
+	deleted = {}
+	if list is Array:
+		drinks = []
+		for d in list:
+			if d is Dictionary:
+				drinks.append(_clean(d))
+		if _text(drinks, {}) != before:
+			_write(dir.path_join("cocktails_bar.json"), {"drinks": drinks})
+	elif before == "":
+		drinks = _last_shown()
+	if _text(drinks, {}) != before:
+		changed.emit()
+
+
+func _last_shown() -> Array:
+	var data := _read(dir.path_join("cocktails_bar.json"))
+	var out: Array = []
+	if data.get("drinks") is Array:
+		for d in data["drinks"]:
+			if d is Dictionary:
+				out.append(_clean(d))
+	return out
+
+
+# ---------------------------------------------------------------- the owner's account
 
 ## What the account is sent.
 func to_save() -> Dictionary:
@@ -99,10 +144,11 @@ func to_save() -> Dictionary:
 	return {"version": 2, "time": _account_time, "drinks": drinks, "deleted": deleted}
 
 
-## Goes over to account `id`'s copy on this device. A list made here before anyone signed in is taken along, once.
+## This is the owner, on account `id`: goes over to his copy on this device. A list made here signed out is taken along, once.
 func switch_to(id: String) -> void:
-	if id == "" or id == who:
+	if id == "" or (id == who and mine):
 		return
+	mine = true
 	var guest_path := _path("")
 	var guest := _read(guest_path)
 	who = id
@@ -114,6 +160,7 @@ func switch_to(id: String) -> void:
 		if made.touched():
 			_adopt(merge({"drinks": drinks, "deleted": deleted}, {"drinks": made.drinks, "deleted": made.deleted}))
 			if not save():
+				changed.emit()
 				return  # not written down: the signed-out list keeps its place for next time
 			guest["claimed_by"] = id  # kept, but never shown or merged again
 			_write(guest_path, guest)

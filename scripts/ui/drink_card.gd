@@ -16,6 +16,7 @@ const PICTURE := 56.0  # an ingredient's picture stands where other sections hav
 
 var drink: Dictionary = {}
 var editing := false
+var read_only := false  # a visitor's: no edit, no delete, and the stars are only looked at
 var _is_new := false
 var _was: Dictionary = {}  # as it stood when editing began
 
@@ -51,7 +52,7 @@ func _ready() -> void:
 
 func _layout() -> void:
 	var inner := Rect2(Vector2(POLE + PAD, POLE + PAD), size - Vector2(POLE + PAD, POLE + PAD) * 2)
-	var foot_h := 92.0
+	var foot_h := 0.0 if read_only and not editing else 92.0
 	_scroll.position = inner.position
 	_scroll.size = Vector2(inner.size.x, inner.size.y - foot_h - 10)
 	_footer.position = Vector2(inner.position.x, inner.end.y - foot_h + 8)
@@ -106,6 +107,7 @@ func show_drink(d: Dictionary) -> void:
 	editing = false
 	_clear()
 	_show_parts()
+	_layout()
 	var title := TikiStyle.label(drink["name"] if drink["name"] != "" else "?", 50, TikiStyle.CORAL_DARK, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_body.add_child(_beside_close(title))
@@ -117,7 +119,13 @@ func show_drink(d: Dictionary) -> void:
 	g.colour = TikiStyle.INK_SOFT
 	g.custom_minimum_size = Vector2(70, 70)
 	top.add_child(g)
-	top.add_child(_star_row(52, true))
+	if not read_only:
+		top.add_child(_star_row(52, true))
+	elif int(drink["rating"]) > 0:
+		top.add_child(_star_row(52, false))
+		for b: TikiButton in _stars:
+			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.focus_mode = Control.FOCUS_NONE
 	_body.add_child(top)
 	_body.add_child(_rule())
 	var grid := GridContainer.new()
@@ -139,12 +147,13 @@ func show_drink(d: Dictionary) -> void:
 	for pair in [["shaker", "method"], ["lime", "garnish"], ["note", "notes"]]:
 		if str(drink[pair[1]]).strip_edges() != "":
 			_body.add_child(_section(pair[0], TikiStyle.label(drink[pair[1]], 28)))
-	var edit := TikiButton.make("edit", 84)
-	edit.pressed.connect(func(): edit_drink(drink, false))
-	_footer.add_child(edit)
-	var trash := TikiButton.make("trash", 84)
-	trash.pressed.connect(_ask_delete)
-	_footer.add_child(trash)
+	if not read_only:
+		var edit := TikiButton.make("edit", 84)
+		edit.pressed.connect(func(): edit_drink(drink, false))
+		_footer.add_child(edit)
+		var trash := TikiButton.make("trash", 84)
+		trash.pressed.connect(_ask_delete)
+		_footer.add_child(trash)
 	_scroll.scroll_vertical = 0
 	changed_look.emit()
 

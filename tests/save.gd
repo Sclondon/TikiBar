@@ -46,11 +46,40 @@ func reopen(link: AccountLink) -> AccountLink:
 
 
 ## The page's answer, and what the game sent back ({} for nothing), as it reads after a trip through JSON.
-func tell(link: AccountLink, who: String, save: Variant, failed := false) -> Dictionary:
+func tell(link: AccountLink, who: String, save: Variant, failed := false, owner := true) -> Dictionary:
 	link.posted.clear()
 	link.receive(JSON.parse_string(JSON.stringify(
-		{"type": "TIKIBAR_ACCOUNT", "who": who, "save": save, "failed": failed})))
+		{"type": "TIKIBAR_ACCOUNT", "who": who, "save": save, "failed": failed, "owner": owner})))
 	return sent(link)
+
+
+## The page's answer to anybody but the owner.
+func show(link: AccountLink, list: Variant, failed := false) -> Dictionary:
+	link.posted.clear()
+	link.receive(JSON.parse_string(JSON.stringify({"type": "TIKIBAR_ACCOUNT", "who": "", "save": null, "owner": false, "drinks": list, "failed": failed})))
+	return sent(link)
+
+
+## A device as the browser starts it: nobody is the owner until the page says so.
+func browser(folder := "") -> AccountLink:
+	n += 1
+	var link := AccountLink.new()
+	link.book = DrinkBook.new()
+	link.book.mine = false
+	link.book.dir = folder if folder != "" else root_dir.path_join("device_%d/" % n)
+	DirAccess.make_dir_recursive_absolute(link.book.dir)
+	link.book.load_or_seed()
+	link.book.kept.connect(link.send)
+	link.hosted = true
+	return link
+
+
+## Every file in a device's folder, whole.
+func files(link: AccountLink) -> Dictionary:
+	var out := {}
+	for f in DirAccess.get_files_at(link.book.dir):
+		out[f] = FileAccess.get_file_as_string(link.book.dir.path_join(f))
+	return out
 
 
 func sent(link: AccountLink) -> Dictionary:
@@ -187,12 +216,87 @@ func _run() -> void:
 	tell(s, A, null)
 	check("nor does the first get the second's", "Signed out list" in names(s.book.drinks) and not "B's own" in names(s.book.drinks))
 	s.posted.clear()
-	tell(s, "", null)
+	show(s, [])
 	add(s, "After signing out")
-	check("signed out, the list stays on screen and nothing is sent", sent(s).is_empty() and "Signed out list" in names(s.book.drinks))
-	s = reopen(s)
+	check("signed out, nothing can be added or sent", sent(s).is_empty() and s.book.drinks.is_empty())
 	up = tell(s, A, null)
-	check("and that change goes up at the next sign in", "After signing out" in names(up["save"]["drinks"]))
+	check("and the list is back whole at the next sign in", "Signed out list" in names(up["save"]["drinks"]) and not "After signing out" in names(up["save"]["drinks"]))
+
+	print("visitors: one bar for everybody")
+	var bar: Array = account["drinks"].duplicate(true)
+	for d in bar:
+		d.erase("edited")  # the server leaves it out
+	var x := browser()
+	check("a visitor starts with an empty counter and no way to change it", x.book.drinks.is_empty() and not x.book.mine)
+	check("then sees the owner's drinks, and sends nothing", show(x, bar).is_empty() and names(x.book.drinks) == names(bar))
+	var one: String = bar[0]["id"]
+	add(x, "Sneaked in")
+	edit(x, one, "scribble")
+	x.book.rate(one, 1)
+	x.book.remove(one)
+	x.book.restore_seeds()
+	check("adding, editing, starring, deleting, resetting do nothing", names(x.book.drinks) == names(bar) and x.book.find(one)["notes"] == bar[0]["notes"]
+		and x.book.find(one)["rating"] == int(bar[0]["rating"]) and sent(x).is_empty())
+	show(x, null, true)
+	check("a list that cannot be fetched leaves the drinks up", names(x.book.drinks) == names(bar))
+	x.posted.clear()
+	x._process(AccountLink.TRY_AGAIN + 1.0)
+	check("and is asked for again", x.posted.any(func(m): return m["type"] == "TIKIBAR_HELLO"))
+	x = browser(x.book.dir)
+	show(x, null, true)
+	check("opened again while it cannot be fetched, the last ones shown are up", names(x.book.drinks) == names(bar))
+	var y := browser()
+	show(y, null, true)
+	check("never fetched: an empty counter, not made-up drinks", y.book.drinks.is_empty())
+	show(y, null)
+	check("an owner who has saved none: the six starters", y.book.drinks.size() == 6)
+	show(y, bar)
+	check("starters are not added to the owner's list, nor his deleted one brought back", names(y.book.drinks) == names(bar) and y.book.find("seed_zombie").is_empty())
+	check("an answer from a page that says nothing of an owner changes nothing for a visitor", tell(y, B, account, false, false).is_empty() and not y.book.mine)
+	var old := device()  # a visitor with a list of his own from the version before, signed out and on his account
+	add(old, "Visitor's signed in")
+	tell(old, B, null)
+	add(old, "Visitor's more")
+	var was := files(old)
+	was.erase("cocktails_bar.json")
+	old = browser(old.book.dir)
+	show(old, bar)
+	add(old, "No")
+	var now := files(old)
+	now.erase("cocktails_bar.json")
+	check("a visitor's own old lists are left as they were, and not on the bar", now == was and names(old.book.drinks) == names(bar))
+
+	print("the owner, from the live version")
+	var o := device()
+	add(o, "Only on this phone, signed out")
+	tell(o, A, account)
+	o.linked = false  # the last change never got through
+	add(o, "Only on this phone, unsent")
+	o.book.remove("seed_daiquiri")
+	o = browser(o.book.dir)
+	check("before the page answers he sees his last list, as a visitor", not o.book.mine and "Only on this phone, unsent" in names(o.book.drinks))
+	show(o, null, true)
+	check("a failed first answer sends nothing", sent(o).is_empty() and not o.book.mine)
+	up = tell(o, A, account)
+	var after := names(up["save"]["drinks"])
+	check("signed in, everything joins: the account's and this device's", names(account["drinks"]).all(func(t): return t in after or t == "Daiquiri")
+		and "Only on this phone, signed out" in after and "Only on this phone, unsent" in after)
+	check("his deleted starters stay deleted, and none is there twice", not "Zombie" in after and not "Daiquiri" in after
+		and after.all(func(t): return after.count(t) == 1))
+	account = up["save"]
+	show(o, null, true)
+	check("a failed answer that is not about his account makes him a visitor", not o.book.mine)
+	tell(o, A, account)
+	tell(o, A, null, true, false)
+	check("a hiccup on his own account leaves him the owner, sending nothing", o.book.mine and not o.linked)
+	check("and then it goes on", tell(o, A, account).is_empty() and o.linked)
+	var late := browser()  # a list made signed out in the live version, on another of his devices
+	_v1(late.book.dir, DrinkBook.seeds() + [{"id": "d1_1", "name": "Old and signed out", "ingredients": []}])
+	up = tell(late, A, account)
+	check("a signed-out list from another device joins too", up["save"]["drinks"].size() == account["drinks"].size() + 1 and "Old and signed out" in names(up["save"]["drinks"]))
+	show(late, bar)
+	check("signed out again he sees the bar as anybody does", names(late.book.drinks) == names(bar) and not late.book.mine)
+	check("and signed in again nothing is lost", tell(late, A, up["save"]).is_empty() and late.book.drinks.size() == up["save"]["drinks"].size())
 
 	print("times and damage")
 	var w := device()
