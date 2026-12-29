@@ -105,8 +105,8 @@ func _process(delta: float) -> void:
 	var wave: float = _last["shimmer"]
 	day.a = day.a * (1.0 + wave * sin(_clock * 1.7) + 0.5 * wave * sin(_clock * 2.9 + 1.0)) + 0.55 * (view.flash if view else 0.0)
 	Looks.named("daylight").albedo_color = day
-	if not is_equal_approx(_focus, main._focus):
-		_focus = main._focus
+	if not is_equal_approx(_focus, _shown_drink()):
+		_focus = _shown_drink()
 		_backlight()
 
 
@@ -160,7 +160,13 @@ func _backlight() -> void:
 	_room.behind.light_color = c
 	_room.behind.light_energy = 9.0 * power
 	var lit := Color(c.r * power, c.g * power, c.b * power)
-	DrinkModels.backlight(lit, lit * (1.0 - main._focus))
+	DrinkModels.backlight(lit, lit * (1.0 - _shown_drink()))
+
+
+## 0 = the bar, 1 = a drink over its card. main.light.on once the drink's spotlight (drink_light.gd) is in, main._focus before.
+func _shown_drink() -> float:
+	var light: Variant = main.get("light")
+	return float(light.on) if light != null else float(main.get("_focus"))
 
 
 ## The dev panel's knobs: changes one of the numbers the room is lit by, until the mood is changed.

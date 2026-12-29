@@ -101,7 +101,7 @@ in the bar needs to change to match the mood". **Everything below is our pick**,
   counter's drinks are on (`BACKLIT_LAYER`), draws their rims. No new shader programs (126 before and after).
 - The lamps' colour reaches drinks only by a quarter (`DrinkModels._calm`), or a red drink went grey in the blue room.
 - Anything added must be drawn below render priority 20, so the dark sheet behind an open drink covers it. A drink over its
-  card gets no backlight (`Moods._backlight`, by `main._focus`).
+  card gets no backlight (`Moods._backlight`, by `_shown_drink()`).
 
 ## The glasses and what stands in them (2026-12-28, live the same day)
 
