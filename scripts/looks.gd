@@ -151,6 +151,7 @@ static func light_totems(up: Color, glow: Color) -> void:
 		m.set_shader_parameter("glow_colour", Vector3(glow.r, glow.g, glow.b))
 		m.set_shader_parameter("glow", totem_glow if id == "totem_lit" else 0.0)
 		m.set_shader_parameter("breath", totem_breath)
+		m.set_shader_parameter("hot", 0.28 * clampf(1.0 - (glow.r - glow.b), 0.0, 1.0))  # fire keeps its orange; cool lights go paler
 	named("totem_halo").albedo_color = Color(up.r, up.g, up.b, clampf(uplight * 0.55, 0.0, 1.0))
 
 

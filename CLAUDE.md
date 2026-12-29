@@ -140,7 +140,7 @@ enhancements (also keep the plain wood versions)". Which totem glows how, the co
 
 - **Snarler (a)**: ember eyes on both faces. **Shouter (b)**: fire down the throat, teeth and tongue dark against it, the small grin lit from behind, a
   point in each drilled eye. **Dreamer (c)**: thin lines of light along the leaf, the brow, the lids and the beard. **Grinner (d)**: lit rings in
-  the belly, slot pupils, a glint up each front feather. Drawn in `GLOWS` in `tools/bake_totem_light.py`.
+  the belly, both eyes lit whole, a glint up each front feather. Drawn in `GLOWS` in `tools/bake_totem_light.py`.
 - **Plain or glowing, by place**: `TOTEM_GLOWS` in `bar_room.gd` (0 at the back, on round by the left; k and k + 4 are the same carving), or
   `room.glow_totem(k, false)`. Same model and wood picture either way: the models, .blend and pictures of the plain ones are untouched.
 - **No real lights.** `textures/totems_light.png` holds, for every spot of the carving: red = the light of two lamps at the foot, with its shadows;

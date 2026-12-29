@@ -85,7 +85,7 @@ def led_lines(L):
 
 
 def belly_lantern(L):
-    """D, the grinner: a lantern in his belly, seen through the rings cut in it; slot pupils; a glint up each front feather."""
+    """D, the grinner: a lantern in his belly, seen through the rings cut in it; both eyes lit whole; a glint up each front feather."""
     b = L.frame(.86, 1, -.75, .62)
     rr = np.hypot(b.u, b.v + .03)
     pitch = .175 * .92 / 2.0
@@ -95,7 +95,7 @@ def belly_lantern(L):
     b.G[...] = np.maximum(b.G, smooth01((.021 - g) / .014) * k * (1.0 - .35 * smooth01(rr / .17)))
     f = L.frame(2.12, 1.05, -.80, .45)
     e = f.blob([(.075, -.03), (.14, .055), (.25, .088), (.36, .06), (.43, -.02), (.32, -.075), (.18, -.08)])
-    f.G[...] = np.maximum(f.G, smooth01((.040 - np.abs(f.u - .245)) / .012) * smooth01((-e - .016) / .010))
+    f.G[...] = np.maximum(f.G, smooth01((-e - .008) / .016) * (.62 + .30 * smooth01(-e / .07)))  # the whole eye: only the slot's far wall shows from the front
     c = L.frame(2.45, 1, -.08, .65)
     x = c.slots_round(12, .5)
     up = smooth01((c.v - .37) / .04) * smooth01((.535 - c.v) / .10)

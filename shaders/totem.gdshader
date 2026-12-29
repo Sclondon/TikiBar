@@ -13,6 +13,7 @@ uniform vec3 up_colour = vec3(1.0, 0.6, 0.3);
 uniform float up = 0.0;
 uniform vec3 glow_colour = vec3(1.0, 0.42, 0.24);
 uniform float glow = 0.0;
+uniform float hot = 0.28;      // how far the hottest parts go toward white
 uniform float breath = 0.0;   // how far the glow sinks and swells, 0..1
 
 varying float slow;
@@ -30,6 +31,6 @@ void fragment() {
 	SPECULAR = 0.5;
 	float g = glow * slow;
 	// the hottest parts go toward white, as a lamp's own light does; the light on the wood never does
-	vec3 core = mix(glow_colour, vec3(1.0), 0.28 * l.g * l.g) * l.g * 1.7;
+	vec3 core = mix(glow_colour, vec3(1.0), hot * l.g * l.g) * l.g * 1.7;
 	EMISSION = w * (up_colour * (l.r * l.r * up) + glow_colour * (l.b * l.b * g * 3.0)) + core * g;
 }
