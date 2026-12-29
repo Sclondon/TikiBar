@@ -84,6 +84,8 @@ func _lift_totem() -> void:
 		var until := Time.get_ticks_msec() + 6000  # (and the drinks are on it, if they are to be had soon)
 		while book.drinks.is_empty() and not link.answered and Time.get_ticks_msec() < until:
 			await get_tree().process_frame
+		while not moods.settled():  # (a kept mood whose view comes in the second file)
+			await get_tree().process_frame
 		for i in 3:
 			await RenderingServer.frame_post_draw
 		JavaScriptBridge.eval("window.barOpen && window.barOpen()", true)

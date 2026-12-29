@@ -45,6 +45,7 @@ The words it knows are in `scripts/drink_dress.gd` (`_read_ice`, `_read_bits`), 
 | --- | --- |
 | `main.tscn`, `scripts/main.gd` | The bar scene: loads the models, lights, places drinks, picks taps |
 | `scripts/drink_book.gd` | The list: load, save, the six seed recipes, the glass and colour choices |
+| `scripts/later.gd` | What the web build fetches just after opening: music, the other moods' views |
 | `scripts/account_link.gd` | Messages with the site's page: fetches the drinks and whether this is an admin, sends their changes |
 | `scripts/bar_room.gd` | The round room: stands totems, palms, jukebox and bottles on the model's marked places; lights |
 | `scripts/looks.gd` | Shared look for each material name; melts many models into one draw a material |
@@ -99,11 +100,13 @@ node tools/make_music.js                                          # the three lo
 "$G" --headless --path . --import                              # after rebuilding a model
 "$G" --path . --audio-driver Dummy --position 400,1500 --resolution 390x844 -s res://tests/shots.gd -- --out=tests/shots_1 --tag=phone
 "$G" --headless --path . --audio-driver Dummy -s res://tests/save.gd   # the list's saving, on scratch files
-"$G" --headless --path . --export-release "Web" build/index.html && node tools/patch_web_gl.js build/index.js
+sh tools/export_web.sh                                         # the whole web build: export, second file, patches
+node tests/load_time.cjs build chrome 3 [mbps=20] [use]        # where the wait goes (also webkit)
+node tests/same_picture.cjs <old build> build <out folder>     # do both draw the very same?
 ```
 
 `build/` is recorded in git (~47 MB, mostly the engine), because GitHub Pages serves it to the site page `/tiki-bar`.
-Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the browser memory leak).
+Always export with `tools/export_web.sh`: without its patches the page leaks memory and the first load takes about 25 s longer.
 
 ## Tests
 
