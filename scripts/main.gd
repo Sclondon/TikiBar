@@ -65,6 +65,16 @@ func _ready() -> void:
 	hud.refresh_add(book.drinks.size() < max_drinks())
 	link.book = book
 	add_child(link)
+	_lift_totem()
+
+
+## The page shows a turning totem while the browser builds the drawing programs (web/shell.html): the first frames are
+## drawn, so it can fade off the bar.
+func _lift_totem() -> void:
+	if OS.has_feature("web"):
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		JavaScriptBridge.eval("window.barOpen && window.barOpen()", true)
 
 
 func max_drinks() -> int:

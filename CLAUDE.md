@@ -133,6 +133,25 @@ is our pick**, and they have not seen it yet: which vessels, every design, the w
   (126 programs; desktop Chrome on this PC: about 30 s the first time, 3 s after; the live version 26 s and 78 programs).
 - A model whose name ends in `_wheel` vanishes on import (Godot makes it a vehicle's wheel): keep `nodes/use_name_suffixes=false`.
 
+## The loading screen (2026-12-29, on branch `loading-totem`, not live yet)
+
+The user's words: "Can we make the loading screen the totem pole rotating". The rest is our pick: the round-eyed totem with the
+grinning head (`totem_b`, the one that reads best small), a 7.5 s turn, the lamp glow, a gold line while files download.
+
+- `web/shell.html` is the export's page (`html/custom_html_shell`): Godot 4.8's own page with the totem over the game. On an engine
+  update, compare it with Godot's new default page. `head_include` (the moods' sound lines) still goes into it.
+- It lifts when `main.gd` says three frames are drawn (`window.barOpen`), or 20 s after the engine says it has started. Before this,
+  the page was black for the whole freeze. An error hides the totem and shows Godot's message.
+- **Decision: 60 pictures, each its own layer, shown in turn by a CSS animation of opacity only** (Claude's pick). Building the
+  drawing programs freezes the page's scripts for nearly all of the wait, so the browser must run the turn elsewhere. Not `steps()` on a
+  strip: Safari runs that in the frozen part (WebKit's GraphicsLayerCA.cpp refuses steps timing). Not a video: Safari's low
+  power mode stops it starting. Measured in Chrome on this PC: over 320 new pictures during a 29 s freeze, with stops of up to 1.4 s, because the
+  graphics process that draws the page is also the one building the programs.
+- Playwright's WebKit on Windows runs every animation in the page's own thread, even a plain spin or a video, so it always shows the
+  totem standing still in the freeze. It says nothing about an iPhone: **only a real one can show that.**
+- Pictures: `sh tools/make_loading_sheet.sh <scratch folder>` -> `build/loading_totem.avif` (370 KB) and `.webp` (573 KB, only for
+  browsers without AVIF). An export does not touch them. Check: `node tests/loading.cjs build <out> chrome 390x844 3 page`.
+
 ## The round bar (built 2026-12-26, live 2026-12-27, layout stage)
 
 The user's words (through the orchestrator): "We'll need bottles for all the different types of alcohol to put on the
