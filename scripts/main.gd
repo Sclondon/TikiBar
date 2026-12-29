@@ -30,7 +30,6 @@ var _selected := ""
 var _turn := Vector2.ZERO  # how far the chosen drink has been turned by hand: round, and tipped
 var _spin := 0.0  # how much of its own turning it is doing: 0 held still, 1 full speed
 var _still := 0.0  # seconds since it was last touched
-var _focus := 0.0  # 0 = the bar, 1 = one drink being shown (the lamps drop back)
 var _press_ok := false  # this press can still be a tap
 var _press_index := 0
 var _press_at := Vector2.ZERO
@@ -188,10 +187,9 @@ func _put_back(id: String) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_focus = lerpf(_focus, 1.0 if _selected != "" else 0.0, 1.0 - exp(-delta * 5.0))
 	for i in room.lamps.size():  # a slow, gentle flicker, each lamp its own
 		var f := 1.0 + 0.05 * sin(_t * 2.3 + i * 1.7) + 0.03 * sin(_t * 7.1 + i * 3.1)
-		room.lamps[i].light_energy = lamp_energy * f * float(room.lamps[i].get_meta("share")) * (1.0 - 0.7 * _focus)
+		room.lamps[i].light_energy = lamp_energy * f * float(room.lamps[i].get_meta("share")) * (1.0 - 0.7 * light.on)  # the lamps drop back behind an open drink
 	_turn_by_itself(delta)
 	var k := 1.0 - exp(-delta * 8.0)
 	for id in _drink_nodes:

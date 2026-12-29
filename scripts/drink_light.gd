@@ -10,7 +10,12 @@ const DROP := 0.13  # metres under the drink's foot that stay free of the sheet'
 
 var dim := 0.82  # how dark the room goes: 0 = not at all, 1 = black
 var strength := 1.0  # of the light on the drink
-var amount := 0.0  # 0 = the bar as it is, 1 = one drink in the light
+var amount := 0.0  # how far along it is, 0..1
+## THE one number for "a drink is being shown", eased: 0 = the bar as it is, 1 = the room dark and the drink in its light.
+## The curtain already darkens everything seen behind the drink, whatever lights it or glows by itself, so new lights and
+## glowing things need nothing. Only a light that reaches the shown drink itself must read this and step back:
+## energy * (1.0 - 0.7 * main.light.on).
+var on := 0.0
 
 var _curtain := MeshInstance3D.new()
 var _shaft := MeshInstance3D.new()
@@ -55,14 +60,15 @@ static func _sheet(rows: Array, v: Array) -> ArrayMesh:
 	return st.commit()
 
 
-## Each frame: `on` = a drink is off the counter with its card open, standing at `foot` and `half` as wide.
-func follow(delta: float, on: bool, cam: Camera3D, foot: Vector3, half: float) -> void:
-	amount = move_toward(amount, 1.0 if on else 0.0, delta / (0.7 if on else 0.5))
-	if on:  # (from one open drink straight to another it glides)
+## Each frame: `showing` = a drink is off the counter with its card open, standing at `foot` and `half` as wide.
+func follow(delta: float, showing: bool, cam: Camera3D, foot: Vector3, half: float) -> void:
+	amount = move_toward(amount, 1.0 if showing else 0.0, delta / (0.7 if showing else 0.5))
+	if showing:  # (from one open drink straight to another it glides)
 		var k := 1.0 if amount < 0.1 else 1.0 - exp(-delta * 7.0)
 		_at = _at.lerp(foot, k)
 		_half = lerpf(_half, half, k)
-	var s := smoothstep(0.0, 1.0, amount)
+	on = smoothstep(0.0, 1.0, amount)
+	var s := on
 	_curtain.visible = s > 0.0
 	_shaft.visible = s > 0.0
 	_lamp.light_energy = 2.4 * strength * s
@@ -82,4 +88,4 @@ func follow(delta: float, on: bool, cam: Camera3D, foot: Vector3, half: float) -
 
 ## The light on the drink's glass, ice and liquid, whose shaders add up no lamps; `room` = what the room's lamps give them.
 func on_drink(room: Color) -> Color:
-	return room.lerp(Color(1.32, 1.22, 1.06) * strength, smoothstep(0.0, 1.0, amount))
+	return room.lerp(Color(1.32, 1.22, 1.06) * strength, on)

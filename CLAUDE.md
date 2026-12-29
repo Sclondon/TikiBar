@@ -142,6 +142,8 @@ it should slowly rotate if you are not interatcing with it". The numbers and the
   below the camera (dim 0.82), so lamps, lanterns, hologram, portholes and the other drinks go dark alike in any mood, and no
   light of the room is changed: a mood changed meanwhile cannot undo it, closing only fades it out. The chosen drink's own
   glass is drawn after it (`render_priority`), so its materials are copies of the counter's (`_shown`).
+- **One number everything reads: `main.light.on`** (0 = the bar, 1 = a drink in its light). New lights and glowing things need nothing:
+  the sheet covers them. Only a light that reaches the shown drink itself steps back by it: `energy * (1.0 - 0.7 * main.light.on)`.
 - The warm light from above is the old round lamp moved overhead, never a SpotLight3D: the room has none, and the first would
   have the browser compile every material again. Glass, ice and liquid are told of it by `on_drink`. A soft shaft behind.
 - It turns 22 degrees a second, stops under a finger on the drink, starts again 2 s after the last is lifted; also while the card is
