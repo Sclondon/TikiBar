@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<!-- The web export's page (export_presets.cfg, html/custom_html_shell). Godot's own page for 4.8, with a carved totem that
+     turns from the first moment until the bar's first frames are drawn (scripts/main.gd calls window.barOpen).
+     Why it turns this way: while the browser builds the game's drawing programs this page's scripts are frozen, so the turn is
+     60 pictures, each its own layer, shown in order by a CSS animation of opacity alone, which browsers run elsewhere.
+     Not steps() along a strip: Safari only runs that in the frozen part. Pictures: tools/make_loading_sheet.sh. -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>$GODOT_PROJECT_NAME</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: #0f0906;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	--high: min(46vh, 640px);
+	background:
+		radial-gradient(ellipse 34vh 5vh at 50% calc(50% + var(--high) / 2), rgba(255, 150, 62, .34), rgba(255, 130, 40, .12) 45%, transparent 72%),
+		radial-gradient(circle at 50% 44%, #4a2511 0, #2b150a 26vh, #180d07 50vh, #0f0906 78vh);
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	transition: opacity .7s ease;
+}
+
+#status.open {
+	opacity: 0;
+	pointer-events: none;
+}
+
+#totem {
+	position: relative;
+	height: var(--high);
+	aspect-ratio: 228 / 720;
+	opacity: 0;
+	transition: opacity .5s ease;
+}
+
+#totem.on {
+	opacity: 1;
+}
+
+#totem i {
+	position: absolute;
+	inset: 0;
+	background-size: 1000% 600%;
+	opacity: 0;
+	will-change: opacity;
+	animation: turn 7.5s linear infinite;
+}
+
+/* one of 60 pictures: eases in over the one before for half its time, and stays until the next has done the same */
+@keyframes turn {
+	0% { opacity: 0; }
+	.833% { opacity: 1; }
+	2.55% { opacity: 1; }
+	2.56% { opacity: 0; }
+	100% { opacity: 0; }
+}
+
+#status-progress {
+	position: absolute;
+	top: calc(50% + var(--high) / 2 + min(7vh, 60px));
+	width: 132px;
+	height: 3px;
+	border-radius: 2px;
+	background: rgba(232, 184, 104, .18);
+	overflow: hidden;
+	transition: opacity .8s ease;
+}
+
+#status-progress.done {
+	opacity: 0;
+}
+
+#status-progress b {
+	display: block;
+	height: 100%;
+	border-radius: 2px;
+	background: linear-gradient(90deg, #a8742f, #f0c878);
+	transform-origin: 0 50%;
+	transform: scaleX(0);
+}
+
+#status-loader {
+	display: none;
+}
+
+#status-notice {
+	display: none;
+	position: relative;
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+
+#status.failed #totem, #status.failed #status-progress {
+	display: none;
+}
+
+#status.failed #status-notice {
+	display: block;
+}
+		</style>
+$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<picture>
+				<source type="image/avif" srcset="loading_totem.avif">
+				<img id="status-loader" src="loading_totem.webp" alt="" fetchpriority="high">
+			</picture>
+			<div id="totem"></div>
+			<div id="status-progress"><b></b></div>
+			<div id="status-notice"></div>
+		</div>
+		<script>
+// The totem's sheet, 10 across and 6 down. The game's big files wait for it, but never for long.
+window.totemReady = new Promise((done) => {
+	const sheet = document.getElementById('status-loader');
+	const show = () => {
+		const totem = document.getElementById('totem');
+		if (!totem || totem.firstChild) return;
+		const N = 60, turn = 7.5;
+		for (let i = 0; i < N; i++) {
+			const f = document.createElement('i');
+			f.style.backgroundImage = 'url("' + sheet.currentSrc + '")';
+			f.style.backgroundPosition = (i % 10) / 9 * 100 + '% ' + Math.floor(i / 10) / 5 * 100 + '%';
+			f.style.animationDelay = (i / N - 1) * turn + 's';
+			totem.appendChild(f);
+		}
+		requestAnimationFrame(() => requestAnimationFrame(() => {
+			totem.classList.add('on');
+			done();
+		}));
+	};
+	if (sheet.complete && sheet.naturalWidth) sheet.decode().then(show, show);
+	else sheet.addEventListener('load', () => sheet.decode().then(show, show));
+	sheet.addEventListener('error', done);
+	setTimeout(done, 2500);
+});
+		</script>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let failed = false;
+
+	// The bar is drawn: the totem fades off it. Taps reach the bar at once.
+	window.barOpen = function () {
+		if (failed || statusOverlay.classList.contains('open')) {
+			return;
+		}
+		statusOverlay.classList.add('open');
+		setTimeout(() => statusOverlay.remove(), 900);
+	};
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		failed = true;
+		statusOverlay.classList.add('failed');
+	}
+
+	// Godot drops this one error (the engine file itself not arriving), and the totem would turn for ever
+	window.addEventListener('unhandledrejection', (e) => {
+		if (/^Failed loading file/.test(String((e.reason && e.reason.message) || e.reason))) {
+			displayFailureNotice(e.reason);
+		}
+	});
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+		displayFailureNotice(missingMsg + missing.join('\n'));
+		return;
+	}
+	const line = statusProgress.firstElementChild;
+	window.totemReady.then(() => engine.startGame({
+		'onProgress': function (current, total) {
+			if (current > 0 && total > 0) {
+				line.style.transform = 'scaleX(' + Math.min(current / total, 1) + ')';
+				if (current >= total) {
+					statusProgress.classList.add('done');
+				}
+			}
+		},
+	})).then(() => {
+		// normally the game has said so itself by now or soon will; never leave the totem over a bar that is running
+		setTimeout(window.barOpen, 20000);
+	}, displayFailureNotice);
+}());
+		</script>
+	</body>
+</html>
