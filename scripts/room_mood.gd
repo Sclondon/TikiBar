@@ -18,6 +18,13 @@ extends Resource
 @export var lanterns := Color(0.92, 0.76, 0.56)  ## how bright the lanterns themselves look
 @export var shelf := Color(0.86, 0.7, 0.5)  ## the lit panels behind the bottles
 @export var pools := 0.38  ## lamp light lying on floor and tables
+@export_group("Backlight")
+@export var backlight := Color(1, 0.46, 0.32)  ## the lit strip under and behind the drinks on the counter, and what shines through them
+@export var backlight_power := 1.0  ## how strong it is: 0 = off
+@export var cove := Color(1, 0.55, 0.24)  ## the hidden strips: under the counter's edge, inside the canopy, along the seating
+@export var cove_power := 1.0
+@export var totem_uplight := Color(1, 0.6, 0.3)  ## the lamps at the totems' feet, looking up at them
+@export var totem_glow := Color(1, 0.42, 0.24)  ## what glows on the totems themselves: eyes, mouths, rims
 @export_group("Outside")
 @export_file("*.tscn") var outside := ""
 @export var daylight := Color(0, 0, 0)  ## what comes in at the portholes, on their rims and on the floor (black = none)
