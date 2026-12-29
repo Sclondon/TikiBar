@@ -61,6 +61,28 @@ func _ready() -> void:
 		func(x):
 			main.glass_scale = x
 			main._refresh_drinks())
+	_slider(v, "Drink: room dims", 0.0, 1.0, main.light.dim, 0.01,
+		"How dark everything behind a drink goes while its card is open. 0 = the room stays as bright as it was, 1 = black, "
+		+ "only the drink can be seen. Default 0.82. The mood's own light is untouched and is back when the card closes.",
+		func(x): main.light.dim = x)
+	_slider(v, "Drink: spotlight", 0.0, 6.0, main.light.strength, 0.05,
+		"How strong the warm light from above on the open drink is, with the soft shaft behind it. 0 = no light, the drink goes "
+		+ "nearly black, 6 = glaring, colours burnt out. Default 1.",
+		func(x): main.light.strength = x)
+	_slider(v, "Drink: turning", -360.0, 360.0, main.turn_speed, 1.0,
+		"How fast the open drink turns by itself, in degrees a second. 0 = it stands still, 360 = once round every second, "
+		+ "below 0 = the other way round. Default 22 (once round in about 16 seconds).",
+		func(x): main.turn_speed = x)
+	_slider(v, "Drink: lean", -45.0, 90.0, main.lean, 1.0,
+		"How far the open drink's rim tips toward you, in degrees, so that you see what is in it. 0 = upright, 90 = lying down with its "
+		+ "open top to you, below 0 = away from you. Tall glasses take up to 1.4 times this, wide shallow ones a little less. Default 22.",
+		func(x):
+			main.lean = x
+			main.reframe())
+	_slider(v, "Drink: pause", 0.0, 30.0, main.turn_pause, 0.1,
+		"How long the open drink stays as you left it after you let go of it, in seconds, before it starts turning again. "
+		+ "0 = at once, 30 = half a minute. Default 2.",
+		func(x): main.turn_pause = x)
 	var reset := Button.new()
 	reset.text = "Put back the six classics"
 	reset.tooltip_text = "Mai Tai, Zombie, Painkiller, Jungle Bird, Navy Grog and Daiquiri go back to how they first were " \

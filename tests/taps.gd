@@ -53,20 +53,13 @@ func _middle(id: String) -> Vector2:
 
 func _reset() -> void:
 	main.deselect()
-	main.hud.card.visible = false
-	main.hud._card_open = false
-	await create_timer(0.05).timeout
+	main.menu.jump(false)
 	main.cam.yaw = 0.0
-	main.cam.pitch = main.cam._goal_pitch
-	main.cam.ring = main.cam._goal_ring
-	main.cam.height = main.cam._goal_height
-	main.cam.dist = main.cam._goal_dist
-	main.cam.h_offset = 0.0
-	main.cam.v_offset = 0.0
-	main.cam._vel = Vector2.ZERO
-	main.cam._apply()
+	main.cam.arrive()
 	for n in main._drink_nodes.values():
 		n.position = n.get_meta("slot")
+		n.set_meta("lift", 0.0)
+	await create_timer(0.05).timeout
 
 
 func _run() -> void:
@@ -153,7 +146,7 @@ func _run() -> void:
 	_touch(_middle(id), 11, true)
 	_move(plus, 11)
 	_touch(plus, 11, false)
-	_check("a drag let go over the + leaves no finger behind", main.cam.fingers() == 0 and not main.hud._card_open)
+	_check("a drag let go over the + leaves no finger behind", main.cam.fingers() == 0 and not main.menu.open)
 	await _reset()
 	_touch(_middle(id), 21, true)
 	_touch(_middle(id) + Vector2(80, 0), 22, true)
@@ -201,53 +194,43 @@ func _run() -> void:
 	quit(1 if bad else 0)
 
 
-## The editor's rows of symbols: slid sideways, tapped, and dragged up through, by fingers with odd numbers.
+## The editor's grids of symbols: tapped, and dragged up through, by fingers with odd numbers.
 func _strips(id: String) -> void:
 	var card: DrinkCard = main.hud.card
 	card.edit_drink(main.book.find(id), false)
-	await create_timer(0.6).timeout
-	var strip: SymbolStrip = card._glass_strips[1]
-	var row: Rect2 = strip.get_global_rect()
-	var px: float = main._screen_px()
-	_check("a symbol is finger-sized: %.0f page px" % (strip._px * px), strip._px * px >= 40.0 or not main.hud.is_portrait())
-	var was: String = card.drink["glass"]
-	var on := row.get_center()
-	var at: float = strip._at
-	var scrolled: int = card._scroll.scroll_vertical
-	_touch(on, -88123, true)
-	for i in 12:
-		_move(on + Vector2(-9.0 * (i + 1), 1.0), -88123, Vector2(-9, 0))
-		await process_frame
-	_touch(on + Vector2(-108, 1), -88123, false)
-	await process_frame
-	print("  slid %.0f, scrolled %d, glass %s" % [strip._at - at, card._scroll.scroll_vertical - scrolled, card.drink["glass"]])
-	_check("a sideways drag slides the row, picks nothing and leaves the card still", absf(strip._at - at) > 60.0 and card.drink["glass"] == was and card._scroll.scroll_vertical == scrolled)
+	card.editor.show_page(1)
+	main.menu.jump(true)
+	main.cam.arrive()
 	await create_timer(0.8).timeout
-	at = strip._at
+	var grid: SymbolStrip = card.editor._grids["glass"]
+	var px: float = main._screen_px()
+	_check("a symbol is finger-sized: %.0f page px" % (grid._px * px), grid._px * px >= 40.0 or not main.hud.is_portrait())
+	var was: String = card.drink["glass"]
+	var room: float = card.editor._scroll.get_v_scroll_bar().max_value - card.editor._scroll.size.y
+	var on: Vector2 = main.menu.on_screen_at(grid.buttons["collins"].get_global_rect().get_center())
 	_touch(on, 4410, true)
 	for i in 14:
 		_move(on + Vector2(0.5, -9.0 * (i + 1)), 4410, Vector2(0, -9))
 		await process_frame
 	_touch(on + Vector2(7, -126), 4410, false)
 	await create_timer(0.3).timeout
-	print("  slid %.0f, scrolled %d, glass %s" % [strip._at - at, card._scroll.scroll_vertical - scrolled, card.drink["glass"]])
-	_check("an upward drag on a row scrolls the card and picks nothing", card._scroll.scroll_vertical > scrolled + 40 and absf(strip._at - at) < 1.0 and card.drink["glass"] == was)
-	card._scroll.scroll_vertical = 0
+	_check("an upward drag over the glasses scrolls the page if it is longer than the card (%d of %d) and picks nothing" % [card.scrolled(), room],
+		(card.scrolled() > 0 or room < 1.0) and card.editor.drink["glass"] == was)
+	card.editor._scroll.scroll_vertical = 0
 	await create_timer(0.4).timeout
-	strip.bring("snifter")
-	await process_frame
-	var b: TikiButton = strip.buttons["snifter"]
-	var spot := b.get_global_rect().get_center()
+	var b: TikiButton = grid.buttons["snifter"]
+	var spot: Vector2 = main.menu.on_screen_at(b.get_global_rect().get_center())
 	_touch(spot, 991, true)
 	_move(spot + Vector2(4, 3), 991)
 	await process_frame
 	_touch(spot + Vector2(4, 3), 991, false)
 	await process_frame
-	_check("a slightly shaky tap picks a glass", card.drink["glass"] == "snifter" and b.selected)
-	card._pick_dress("cherry", "garnish")
-	_check("a choice of garnish is kept as made by hand", DrinkDress.by_hand(card.drink) and "cherry" in card.drink["dress"]["bits"])
-	card._pick_dress("auto", "ice")
-	_check("the sparkles give it back to its words", not DrinkDress.by_hand(card.drink))
+	_check("a slightly shaky tap picks a glass", card.editor.drink["glass"] == "snifter" and b.selected)
+	card.editor.show_page(2)
+	card.editor.pick_dress("cherry", "garnish")
+	_check("a choice of garnish is kept as made by hand", DrinkDress.by_hand(card.editor.drink) and "cherry" in card.editor.drink["dress"]["bits"])
+	card.editor.pick_dress("auto", "ice")
+	_check("the sparkles give it back to its words", not DrinkDress.by_hand(card.editor.drink))
 	await _trying(id)
 
 
@@ -261,12 +244,15 @@ func _trying(id: String) -> void:
 	var look := func() -> Array: return main._drink_nodes[id].get_children().map(func(c): return (c as MeshInstance3D).mesh.get_faces().size())
 	var before: Array = look.call()
 	var steps := []
-	card._glass_strips[0].picked.emit("parrot_mug")
+	var e: DrinkEditor = card.editor
+	e.show_page(1)
+	e._grids["glass"].picked.emit("parrot_mug")
 	steps.append([look.call(), main._drink_nodes[id].get_meta("drink")["glass"] == "parrot_mug"])
-	card._pick_colour(DrinkBook.COLOURS[7])
+	e._swatches[7].pressed.emit()
 	steps.append([look.call(), main._drink_nodes[id].get_meta("drink")["colour"] == DrinkBook.COLOURS[7]])
+	e.show_page(2)
 	for pick: Array in [["cubes", "ice"], ["cherry", "garnish"], ["umbrella", "extras"]]:
-		card._dress_strips[pick[1]].picked.emit(pick[0])
+		e._grids[pick[1]].picked.emit(pick[0])
 		var d: Dictionary = main._drink_nodes[id].get_meta("drink")
 		steps.append([look.call(), d["dress"]["ice"] == pick[0] or pick[0] in d["dress"]["bits"]])
 	_check("the drink above the card follows glass, colour, ice, garnish and umbrella at once",
@@ -275,10 +261,13 @@ func _trying(id: String) -> void:
 	card._cancel_edit()
 	_check("cancel puts it back", look.call() == before and DrinkBook._same(card.drink, saved))
 	card.edit_drink(saved, false)
-	card._pick_dress("auto", "ice")
-	card._garnish.grab_focus()
-	card._garnish.text = "Orchid"
-	card._garnish.release_focus()
+	card.editor.drink.erase("dress")
+	card.editor.show_page(3)
+	var words: LineEdit = card.editor.find_child("garnish", true, false)
+	words.grab_focus()
+	words.text = "Orchid"
+	words.text_changed.emit("Orchid")
+	words.release_focus()
 	_check("garnish typed on automatic shows when the field is left", main._drink_nodes[id].get_meta("drink")["garnish"] == "Orchid")
 	card._on_close()
 	await create_timer(1.5).timeout
@@ -286,7 +275,8 @@ func _trying(id: String) -> void:
 	var many: int = main._drink_nodes.size()
 	main._on_add()
 	await create_timer(0.3).timeout
-	card._glass_strips[1].picked.emit("martini")
+	card.editor.show_page(1)
+	card.editor._grids["glass"].picked.emit("martini")
 	var fresh: String = card.drink["id"]
 	_check("a new drink floats there from the start", main._drink_nodes.size() == many + 1 and main._drink_nodes[fresh].get_child_count() > 0)
 	card._cancel_edit()

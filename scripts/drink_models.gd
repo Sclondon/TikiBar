@@ -55,7 +55,7 @@ static func tinted(id: String, colour: Color, what := -1) -> Mesh:
 static func look(id: String, shown := false) -> Material:
 	if id not in ["drink_glass", "drink_sheen", "tiki_mugs", "drink_flame"]:
 		return Looks.named(id)
-	var key := id + ("_shown" if shown and id not in ["tiki_mugs", "drink_flame"] else "")
+	var key := id + ("_shown" if shown and id != "tiki_mugs" else "")
 	if _looks.has(key):
 		return _looks[key]
 	if id == "tiki_mugs":
@@ -88,6 +88,8 @@ static func look(id: String, shown := false) -> Material:
 		m.set_shader_parameter("shine", load("res://textures/drink_shine.png"))
 		m.resource_name = id
 		_looks[key] = m
+	if shown and id in ["drink_glass", "drink_flame"]:  # over the dark curtain behind the shown drink (drink_light.gd)
+		_looks[key].render_priority = DrinkLight.CURTAIN + 2
 	return _looks[key]
 
 

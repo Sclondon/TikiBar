@@ -50,9 +50,8 @@ func _run() -> void:
 			await _snap(d["id"] + "_low")
 			m.hud.card.edit_drink(m.book.find(d["id"]), false)
 			await create_timer(0.2).timeout
-			m.hud.card._scroll.scroll_vertical = 330
 			await _snap(d["id"] + "_edit")
-			var kept := JSON.stringify(m.hud.card._collect()["ingredients"]) == JSON.stringify(m.book.find(d["id"])["ingredients"])
+			var kept := JSON.stringify(m.hud.card.trial()["ingredients"]) == JSON.stringify(m.book.find(d["id"])["ingredients"])
 			print("EDITOR gives back the same words, in the same order: ", kept)
 		print("CARD %s %s" % [d["id"], "untouched" if before == JSON.stringify(m.book.find(d["id"])) else "CHANGED THE LIST"])
 		m.deselect()

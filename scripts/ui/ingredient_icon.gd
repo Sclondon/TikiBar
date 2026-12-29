@@ -34,12 +34,18 @@ static func has(picture: String) -> bool:
 
 
 func _draw() -> void:
-	if not has(_picture):
+	draw_cell(self, _picture, Rect2(Vector2.ZERO, size))
+
+
+## Draws one picture of the sheet in the middle of a box. The canvas item must have mipmaps on, or small ones sparkle.
+static func draw_cell(ci: CanvasItem, picture: String, box: Rect2) -> void:
+	if not has(picture):
 		return
+	ci.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if _sheet == null:
 		_sheet = load("res://textures/ingredients.png")
-	var n: int = _cells[_picture]
+	var n: int = _cells[picture]
 	var c: int = IngredientCells.CELL
-	var side := minf(size.x, size.y)
-	draw_texture_rect_region(_sheet, Rect2((size - Vector2(side, side)) * 0.5, Vector2(side, side)),
+	var side := minf(box.size.x, box.size.y)
+	ci.draw_texture_rect_region(_sheet, Rect2(box.get_center() - Vector2(side, side) * 0.5, Vector2(side, side)),
 		Rect2(n % IngredientCells.ACROSS * c, n / IngredientCells.ACROSS * c, c, c))

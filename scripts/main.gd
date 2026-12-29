@@ -17,6 +17,11 @@ var moods := Moods.new()
 var glass_scale := 1.3  # on top of the models' own (about 1.5x life size)
 var lamp_energy := 1.15
 var env: Environment
+var turn_speed := 22.0  # degrees a second the drink over its card turns by itself
+var lean := 22.0  # degrees its rim tips toward you, so that you see into the glass (a tall one more, a shallow one less)
+var turn_pause := 2.0  # seconds it waits after the last finger is lifted
+var light := DrinkLight.new()
+var menu := MenuCard.new()
 
 var room: BarRoom
 
@@ -24,9 +29,10 @@ var _shelf := DrinkShelf.new()  # every drink standing on the counter
 var _slots: Array[Vector3] = []
 var _drink_nodes := {}  # id -> Node3D: where it is; it holds a model of its own only while it is off the counter
 var _selected := ""
-var _spot: OmniLight3D
 var _turn := Vector2.ZERO  # how far the chosen drink has been turned by hand: round, and tipped
-var _focus := 0.0  # 0 = the bar, 1 = one drink being shown (the lamps drop back)
+var _spin := 0.0  # how much of its own turning it is doing: 0 held still, 1 full speed
+var _framed := Vector3.ZERO  # the size of drink the camera was last set for
+var _still := 0.0  # seconds since it was last touched
 var _press_ok := false  # this press can still be a tap
 var _press_index := 0
 var _press_at := Vector2.ZERO
@@ -44,8 +50,10 @@ func _ready() -> void:
 	cam.make_current()
 	moods.main = self
 	add_child(moods)
+	add_child(menu)
 	hud = Hud.new()
 	hud.main = self
+	hud.menu = menu
 	add_child(hud)
 	book.load_or_seed()
 	book.changed.connect(_refresh_drinks)
@@ -62,6 +70,7 @@ func _ready() -> void:
 	_on_mood()
 	cam.dragged.connect(hud.hide_hint)
 	cam.turned.connect(_on_turned)
+	get_viewport().size_changed.connect(_on_resized, CONNECT_DEFERRED)
 	hud.refresh_add(book.drinks.size() < max_drinks())
 	link.book = book
 	add_child(link)
@@ -102,11 +111,7 @@ func _build_world() -> void:
 	room = BarRoom.new()
 	add_child(room)
 	_slots = room.drink_places
-	_spot = OmniLight3D.new()
-	_spot.light_color = Color("ffd29a")
-	_spot.light_energy = 0.0
-	_spot.omni_range = 1.2
-	add_child(_spot)
+	add_child(light)
 	add_child(_shelf)
 
 
@@ -124,11 +129,13 @@ func _refresh_drinks() -> void:
 		standing[d["id"]] = [node.transform, d]
 		if d["id"] == _selected:  # rated or edited while it is being shown: stay out where it is
 			node.position = _show_spot(_slots[i])
+			node.set_meta("lift", 1.0)
+			node.quaternion = _turned(node)
 			_take_off(d["id"])
 	_shelf.set_out(standing)
 	if hud:
 		hud.refresh_add(book.drinks.size() < max_drinks())
-	if hud and hud.card.editing and _selected != "":  # the counter was set out afresh under a drink being edited
+	if hud and hud.card.editing and _selected != "" and menu.open:  # the counter was set out afresh under a drink being edited
 		_on_tried(hud.card.trial())
 	elif _selected != "":  # the account may have sent a newer copy, or a deletion
 		if not _drink_nodes.has(_selected):
@@ -146,6 +153,7 @@ func _stand(d: Dictionary, i: int) -> Node3D:
 	node.rotation.y = atan2(_slots[i].x, _slots[i].z) + (float(hash(d["id"]) % 1000) / 1000.0 - 0.5) * 0.6
 	node.scale = Vector3.ONE * glass_scale
 	node.set_meta("slot", _slots[i])
+	node.set_meta("lift", 0.0)
 	node.set_meta("yaw", node.rotation.y)
 	add_child(node)
 	_drink_nodes[d["id"]] = node
@@ -159,9 +167,10 @@ func _on_tried(d: Dictionary) -> void:
 		var i := book.drinks.size()
 		if i >= _slots.size():
 			return
-		_stand(d, i).position = _show_spot(_slots[i])
+		_stand(d, i).set_meta("lift", 1.0)
 	_make_over(id, d)
-	_frame(d)
+	if not _bounds(_drink_nodes[id]).is_equal_approx(_framed):  # an umbrella needs more room than none
+		_frame(d)
 
 
 ## Changes what a drink off the counter looks like.
@@ -197,33 +206,130 @@ func _put_back(id: String) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_focus = lerpf(_focus, 1.0 if _selected != "" else 0.0, 1.0 - exp(-delta * 5.0))
 	for i in room.lamps.size():  # a slow, gentle flicker, each lamp its own
 		var f := 1.0 + 0.05 * sin(_t * 2.3 + i * 1.7) + 0.03 * sin(_t * 7.1 + i * 3.1)
-		room.lamps[i].light_energy = lamp_energy * f * float(room.lamps[i].get_meta("share")) * (1.0 - 0.7 * _focus)
+		room.lamps[i].light_energy = lamp_energy * f * float(room.lamps[i].get_meta("share")) * (1.0 - 0.7 * light.on)  # the lamps drop back behind an open drink
+	_turn_by_itself(delta)
 	var k := 1.0 - exp(-delta * 8.0)
 	for id in _drink_nodes:
 		var n: Node3D = _drink_nodes[id]
 		var slot: Vector3 = n.get_meta("slot")
 		var yaw: float = n.get_meta("yaw")
 		if id == _selected:
-			var tip := Quaternion(cam.global_basis.x.normalized(), _turn.y)
-			n.position = n.position.lerp(_show_spot(slot), k)
-			n.quaternion = n.quaternion.slerp(tip * Quaternion(Vector3.UP, yaw + _turn.x), 1.0 - exp(-delta * 20.0))
+			_lift(n, delta / 0.45)
+			n.quaternion = n.quaternion.slerp(_turned(n), 1.0 - exp(-delta * 20.0))
 		elif n.get_child_count() > 0:  # on its way back
-			n.position = n.position.lerp(slot, k)
+			if cam.arrived() > 0.0:  # (the card goes first)
+				_lift(n, -delta / 0.4)
 			n.quaternion = n.quaternion.slerp(Quaternion(Vector3.UP, yaw), k)
-			if n.position.distance_to(slot) < 0.002:
-				n.position = slot
+			if float(n.get_meta("lift")) == 0.0:
 				n.quaternion = Quaternion(Vector3.UP, yaw)
 				_put_back(id)
-	_light_drinks()
 	if _selected != "" and _drink_nodes.has(_selected):
-		var out := Vector3(sin(cam.yaw), 0, cos(cam.yaw))
-		_spot.position = _drink_nodes[_selected].position + Vector3(0, 0.5, 0) + out * 0.45 + cam.global_basis.x * 0.25
-		_spot.light_energy = lerp(_spot.light_energy, 0.9, 1.0 - exp(-delta * 6.0))
+		var chosen: Node3D = _drink_nodes[_selected]
+		var box: AABB = chosen.get_meta("box")
+		light.follow(delta, true, cam, _show_spot(chosen.get_meta("slot")), maxf(box.size.x, box.size.z) * 0.5 * glass_scale)
 	else:
-		_spot.light_energy = lerp(_spot.light_energy, 0.0, 1.0 - exp(-delta * 6.0))
+		light.follow(delta, false, cam, Vector3.ZERO, 0.0)
+	_light_drinks()
+	var place := Rect2()  # what the drinks off the counter take up on screen
+	var away := cam.dist
+	for id in _drink_nodes:
+		var n: Node3D = _drink_nodes[id]
+		if n.get_child_count() > 0 and (id == _selected or menu.amount > 0.0):
+			var r := on_screen(n)
+			place = r if not place.has_area() else place.merge(r)
+	menu.exposure = env.tonemap_exposure
+	menu.step(delta, cam, away, place, cam.arrived() > 0.7 and _selected != "" and _lifted() > 0.7)
+
+
+## Moves a drink along its way from the counter (0) to its place over the edge (1): up first, then out.
+func _lift(n: Node3D, by: float) -> void:
+	var l := clampf(float(n.get_meta("lift")) + clampf(by, -0.25, 0.25), 0.0, 1.0)
+	n.set_meta("lift", l)
+	var slot: Vector3 = n.get_meta("slot")
+	var spot := _show_spot(slot)
+	n.position = slot.lerp(spot, smoothstep(0.0, 1.0, l))
+	n.position.y = lerpf(slot.y, spot.y, smoothstep(0.0, 0.75, l))
+
+
+func _lifted() -> float:
+	return float(_drink_nodes[_selected].get_meta("lift")) if _drink_nodes.has(_selected) else 0.0
+
+
+## The place a drink off the counter takes up on screen, garnish and all, whichever way it is turned.
+func on_screen(n: Node3D) -> Rect2:
+	var b := _bounds(n)
+	var r := Rect2()
+	for i in 16:
+		var a := TAU * (i % 8) / 8
+		var p := n.global_transform * Vector3(cos(a) * b.x * 1.06, b.y if i < 8 else b.z, sin(a) * b.x * 1.06)
+		if cam.is_position_behind(p):
+			return Rect2()
+		var s := cam.unproject_position(p)
+		r = Rect2(s, Vector2.ZERO) if i == 0 else r.expand(s)
+	return r
+
+
+## A drink's reach round its own upright, its foot and its top (with ice, straw and umbrella), as its model stands.
+func _bounds(n: Node3D) -> Vector3:
+	var far := 0.0
+	var low := 0.0
+	var top := 0.0
+	for c in n.get_children():
+		if c is MeshInstance3D and not c.is_queued_for_deletion():
+			for s in (c as MeshInstance3D).mesh.get_surface_count():
+				for p: Vector3 in _corners(c as MeshInstance3D, s):
+					far = maxf(far, p.x)
+					low = minf(low, p.y)
+					top = maxf(top, p.y)
+	return Vector3(far, low, top)
+
+
+## Measured once a mesh: x = how far from the upright, y = lowest and highest.
+func _corners(mi: MeshInstance3D, s: int) -> Array:
+	var key := "reach_%d" % s
+	if not mi.has_meta(key):
+		var far := 0.0
+		var low := 1e9
+		var top := -1e9
+		for p: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+			far = maxf(far, Vector2(p.x, p.z).length())
+			low = minf(low, p.y)
+			top = maxf(top, p.y)
+		mi.set_meta(key, [Vector3(far, low, 0), Vector3(far, top, 0)])
+	return mi.get_meta(key)
+
+
+## The drink over its card turns slowly. A finger on it stops it at once; it starts again, gently, a while after the last
+## one is lifted, from wherever it was left. (Touches on the card are not touches on the drink.)
+func _turn_by_itself(delta: float) -> void:
+	if _selected == "":
+		_spin = 0.0
+		_still = turn_pause  # the next one opened starts at once
+		return
+	if cam.fingers() > 0:
+		_spin = 0.0
+		_still = 0.0
+		return
+	_still += delta
+	if _still >= turn_pause:
+		_spin = move_toward(_spin, 1.0, delta / 1.5)
+	_turn.y = lerpf(_turn.y, 0.0, 1.0 - exp(-delta * 2.5 * _spin))  # and rights itself to the usual lean
+	_turn.x = wrapf(_turn.x + deg_to_rad(turn_speed) * smoothstep(0.0, 1.0, _spin) * delta, -PI, PI)
+
+
+## How far a drink's rim tips toward the camera, in radians.
+func _lean(d: Dictionary) -> float:
+	var box := _box_of(d)
+	return deg_to_rad(lean) * clampf(0.75 + 0.25 * box.size.y / maxf(box.size.x, 0.01), 0.85, 1.4)
+
+
+## Which way the drink over its card faces: turned about its own upright, and that tipped toward the camera, so it spins like
+## a top standing aslant and never wobbles. The lean comes with its rise and goes with its return.
+func _turned(n: Node3D) -> Quaternion:
+	var tip := _turn.y + _lean(n.get_meta("drink")) * smoothstep(0.2, 1.0, float(n.get_meta("lift")))
+	return Quaternion(cam.global_basis.x.normalized(), tip) * Quaternion(Vector3.UP, float(n.get_meta("yaw")) + _turn.x)
 
 
 ## The drink shaders add up no lamps, so they are told what the lamps are doing.
@@ -231,7 +337,7 @@ func _light_drinks() -> void:
 	var l := room.lamps[1]
 	var tint := Color(l.light_color.r, l.light_color.g / 0.75, l.light_color.b / 0.54)  # 1 = the usual warm lamps
 	var bright := l.light_energy / (1.15 * float(l.get_meta("share")))
-	DrinkModels.light(tint * (0.25 + 0.75 * bright), tint * maxf(0.9, minf(bright, 1.1)))
+	DrinkModels.light(tint * (0.25 + 0.75 * bright), light.on_drink(tint * maxf(0.9, minf(bright, 1.1))))
 
 
 ## Where the chosen drink floats while its card is open: out over the counter's edge, clear of its neighbours.
@@ -247,6 +353,10 @@ func _on_turned(by: Vector2) -> void:
 # ---------------------------------------------------------------- input
 
 func _unhandled_input(event: InputEvent) -> void:
+	if menu.take(event):
+		_finger_ms = Time.get_ticks_msec() if event is InputEventScreenTouch and event.device != InputEvent.DEVICE_ID_EMULATION else _finger_ms
+		get_viewport().set_input_as_handled()
+		return
 	var by_mouse := event.device == InputEvent.DEVICE_ID_EMULATION  # a touch Godot made from the mouse
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		if by_mouse:
@@ -262,7 +372,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_press_index = event.index
 			_press_at = event.position
 			_press_drink = drink_at(event.position)  # what was under the finger as it landed
-			_press_juke = _press_drink == "" and _selected == "" and not hud.card.visible and jukebox_at(event.position)
+			_press_juke = _press_drink == "" and _selected == "" and not menu.open and jukebox_at(event.position)
 		elif event.index == _press_index:
 			# (measured again: moves over a button are kept by the button)
 			if _press_ok and not event.canceled and event.position.distance_to(_press_at) * _screen_px() <= wobble:
@@ -344,7 +454,7 @@ func _on_mood() -> void:
 
 func _tap(id: String) -> void:
 	# (never while a recipe is being typed: that would throw it away)
-	if id == "" or not _drink_nodes.has(id) or (hud.card.visible and hud.card.editing):
+	if id == "" or not _drink_nodes.has(id) or (menu.open and hud.card.editing):
 		return
 	select(id)
 
@@ -361,16 +471,35 @@ func select(id: String) -> void:
 	_frame(d)
 
 
-## Brings the camera to a drink floating over its card.
+## Brings the camera to a drink floating clear of its card: as near as it fits the room left over, whichever way it is turned.
 func _frame(d: Dictionary) -> void:
 	var n: Node3D = _drink_nodes[d["id"]]
-	var portrait := hud.is_portrait()
-	var shift := Vector2(0, 0.29) if portrait else Vector2(-0.2, 0.0)
-	var box := _box_of(d)
-	var up := DrinkDress.height(d)
-	var near := clampf(maxf(box.size.y + up, box.size.x * 1.05) / 0.265, 0.74, 1.12)  # a small glass is brought nearer
+	var all := get_viewport().get_visible_rect().size
+	var room_left := Rect2(0, 0, all.x, menu.rest.position.y) if hud.is_portrait() else Rect2(0, 0, menu.rest.position.x, all.y)
+	_framed = _bounds(n)
+	var b := _framed * glass_scale
+	var half := tan(deg_to_rad(cam.fov) * 0.5) / all.y  # half a metre's worth a UI unit at one metre
+	var tip := _lean(d)
+	var down := tip + 0.2  # it is seen from above by its lean and the camera's own
+	var tall := (b.z - b.y) * cos(down) + b.x * 2.0 * sin(down)
+	var near := maxf(tall / (room_left.size.y * (0.97 if hud.is_portrait() else 0.58)), b.x * 2.1 / (room_left.size.x * 0.86)) / (2.0 * half)
+	near = maxf(near, 0.5) + maxf(b.x * cos(tip), b.z * sin(tip))  # (its rim comes that much nearer)
+	var mid := room_left.get_center() + Vector2(0, 4.0 if hud.is_portrait() else 0.0)
+	var slot: Vector3 = n.get_meta("slot")
+	var out := Vector3(slot.x, 0, slot.z).normalized()
 	cam.hold = true
-	cam.look_at_spot(_show_spot(n.get_meta("slot")) + Vector3(0, (box.get_center().y + up * 0.42) * glass_scale, 0), (0.98 if portrait else 1.05) * near, shift)
+	cam.look_at_spot(_show_spot(n.get_meta("slot")) + (Vector3.UP * cos(tip) + out * sin(tip)) * (b.y + b.z) * 0.5, near, Vector2(mid.x / all.x - 0.5, 0.5 - mid.y / all.y))
+
+
+## A phone turned, or a window pulled: the open drink and its card find their places again.
+func _on_resized() -> void:
+	reframe()
+
+
+func reframe() -> void:
+	if _selected != "" and _drink_nodes.has(_selected):
+		cam.fov = cam.phone_fov if cam.portrait() else cam.wide_fov
+		_frame(_drink_nodes[_selected].get_meta("drink"))
 
 
 func deselect() -> void:

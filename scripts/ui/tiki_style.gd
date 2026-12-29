@@ -62,6 +62,7 @@ static func field_box(focus := false) -> StyleBoxFlat:
 static func style_field(c: Control, size := 28, title := false) -> void:
 	c.add_theme_font_override("font", title_font() if title else body_font())
 	c.add_theme_font_size_override("font_size", size)
+	c.set("context_menu_enabled", false)  # its window would open in the wrong place from the card
 	c.add_theme_color_override("font_color", INK)
 	c.add_theme_color_override("font_placeholder_color", Color(INK_SOFT, 0.55))
 	c.add_theme_color_override("caret_color", CORAL)

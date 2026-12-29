@@ -17,6 +17,7 @@ var _finger := 0
 var _from := Vector2.INF
 var _sideways := false
 var _photo: SubViewport
+var _still := false  # a grid
 var _scale := 0.0  # of the picture taken
 
 
@@ -42,12 +43,26 @@ static func make(ids: Array, px: float) -> SymbolStrip:
 	return s
 
 
+## The same symbols in rows of `across`, all in sight: nothing slides.
+static func grid(ids: Array, px: float, across: int) -> SymbolStrip:
+	var s := make(ids, px)
+	s._still = true
+	for i in ids.size():
+		s.buttons[ids[i]].position = Vector2(i % across * (px + GAP), floorf(i / float(across)) * (px + GAP) + 1)
+	s.custom_minimum_size = Vector2(across * (px + GAP) - GAP, ceilf(ids.size() / float(across)) * (px + GAP))
+	s.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	s.clip_contents = false
+	return s
+
+
 ## Drawn as shapes a symbol is some twenty draws, and an open editor has forty of them. So the row is drawn once, at the
 ## screen's own sharpness, into a picture that every button then shows its part of.
 func _photograph() -> void:
 	if not is_inside_tree():
 		return
-	var sharp := minf(maxf(get_viewport().get_screen_transform().get_scale().x, 1.25), 4096.0 / (buttons.size() * _px))
+	var on := get_viewport()  # (inside the menu card's own picture that says how fine it is)
+	var fine := float((on as SubViewport).size.x) / maxf((on as SubViewport).size_2d_override.x, 1.0) if on is SubViewport else on.get_screen_transform().get_scale().x
+	var sharp := minf(maxf(fine, 1.25), 4096.0 / (buttons.size() * _px))
 	if is_equal_approx(sharp, _scale):
 		return
 	_scale = sharp
@@ -96,17 +111,25 @@ func bring(id: String) -> void:
 	_slide(0.0)
 
 
+func sliding() -> bool:
+	return _from == Vector2.INF and absf(_flow) > 8.0
+
+
 func _length() -> float:
 	return buttons.size() * (_px + GAP) - GAP
 
 
 func _slide(by: float) -> void:
+	if _still:
+		return
 	var over := _length() - size.x
 	_at = clampf(_at + by, 0.0, over) if over > 0.0 else over * 0.5  # a short row stands in the middle
 	_row.position.x = -_at
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _still:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed and _from == Vector2.INF:
 			_finger = event.index  # (never assume it is 0: iPhones number touches as they like)
