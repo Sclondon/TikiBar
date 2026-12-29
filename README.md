@@ -13,8 +13,8 @@ Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondo
 
 - Drag (one finger or the mouse) to go round the bar, all the way, no stops; up and down tilts; pinch or the mouse
   wheel to come closer.
-- Tap a drink: the camera glides round to it, the drink floats out above the card (beside it on a wide screen) and a
-  drag turns it. Its card opens (name, glass, stars, ingredients with amounts, method,
+- While it loads, a carved totem turns. Tap a drink: the room goes dim and a light falls on it, it floats out leaning toward you and turns slowly
+  by itself (a drag turns it by hand), and a wooden menu card slides up under it (beside it on a wide screen) (name, glass, stars, ingredients with amounts, method,
   garnish, notes). Tap a star to rate it (tap the same star again to clear).
 - Card buttons: pencil = edit, bin = delete (then tick to confirm, cross to keep), cross at the corner = close.
 - The coral **+** adds a drink, on four tabs in any order: its name and ingredients (pick by picture, or type to find; then tap an amount; drag
@@ -27,7 +27,7 @@ Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondo
 - The round button at the bottom left shows the mood that is on; tap it, or the jukebox, for the next: sunset lagoon, stormy
   night, deep sea. Light, the view outside, the hologram and the music change together. The speaker button turns the music
   off and on. Both choices are remembered on the device (`user://bar_room.cfg`). Sound starts with the first touch.
-- Dev panel (light, exposure, lens, glass size, put the classics back): on when run from the editor, with `?dev` in
+- Dev panel (light, backlight and mood colours, totems, the spotlight, lens, glass size, put the classics back): on when run from the editor, with `?dev` in
   the web address, `--dev` on the command line, or five quick taps in the top-left corner.
 
 ## Dressing
@@ -50,7 +50,8 @@ The words it knows are in `scripts/drink_dress.gd` (`_read_ice`, `_read_bits`), 
 | `moods/`, `scripts/room_mood.gd`, `scripts/moods.gd` | One file a mood; what a mood holds; changing from one to the next |
 | `scripts/hologram.gd`, `scripts/bar_sound.gd` | What stands over the jukebox; its music (`sounds/`) |
 | `scripts/outside_scene.gd`, `scripts/outside/` | What the views outside share; each view |
-| `shaders/` | The hologram look, and everything solid outside the portholes |
+| `shaders/` | The hologram look; everything solid outside the portholes; the totems and the jukebox body |
+| `web/shell.html` | The page the web build opens in, with the turning totem while it loads (`tools/make_loading_sheet.sh`, `tests/loading.cjs`) |
 | `scripts/orbit_cam.gd` | Goes round the bar, pinch / wheel, glides to a drink, overview that fits the screen's shape |
 | `scripts/ui/` | `hud.gd` (screen layout), `drink_card.gd` (what is on the card), `drink_editor.gd` (making and changing a drink), `tiki_button.gd`, `tiki_icon.gd` (drawn symbols), `tiki_style.gd` (colours, fonts) |
 | `scripts/drink_light.gd`, `scripts/menu_card.gd` | An open drink's light in the dimmed room; the recipe's card, how it moves and how touches reach it |
@@ -128,9 +129,6 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
 
 Owed, to run together once the layout is set:
 
-- Smoke test: the card's add, edit, rate and delete buttons through the UI.
-- Touch test in a real window: drag turns, pinch zooms, a tap picks the right drink (front row against shelf behind),
-  a tap through the card or the + never picks a drink.
 - Round bar: a fast fling and a slow drag go round both ways past the start; the camera never meets the wall, a palm or
   the thatch at any tilt or zoom; pinch at both ends; a drink on the far side cannot be picked by accident; turning a
   drink, then tapping another, rating it or closing the card; swapping the outside scene while running.

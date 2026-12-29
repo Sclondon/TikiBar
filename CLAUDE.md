@@ -53,7 +53,7 @@ not theirs**, and nobody has listened to the music.
   copy a file, change it, add its path to `Moods.LIST`, and give its button symbol to `tiki_icon.gd` and the button sheet.
   `scripts/moods.gd` runs them: the light turns over 1.6 s, the portholes' glass clouds over while the view behind it is
   swapped (0.6 s each way), the hologram sinks and rises, the music crossfades. Only the mood that is on is held in memory.
-- **Sunset lagoon**: the room's old warm light; low sun on one side, palm islands; a macaw in a hoop, turquoise; a slow
+- **Sunset lagoon**: golden amber light; low sun on one side, palm islands; a macaw in a hoop, turquoise; a slow
   beguine in F (flute, marimba, harp, hand drums; small waves). **Stormy night**: lights low, heaving sea, rain falling and
   on the glass, one slow far lightning glow every 9 to 17 s (never a flicker); an octopus, violet; cello and recorder in
   D minor (rain, far thunder). **Deep sea**: blue room light against warm lanterns, coral, shafts of light, 32 fish, blue
@@ -64,10 +64,9 @@ not theirs**, and nobody has listened to the music.
 - Holograms (`tools/build_holograms.py`) are the user's own creatures from GameCommon: sea nettle and Warren's octopus on a
   small skeleton keyed in Blender as a 4 s loop, the scarlet macaw with its own clips. Fish: `tools/make_fish.gd`.
 - **Jukebox glow**: `Looks.set_glow(colour)` colours every material named in `Looks.GLOWS` (tubes, plate, beam).
-- **Totems** (`totem_a..d`, each twice) get one low warm light that only they are on (`TOTEM_LAYER`): it costs only where a
-  totem is drawn, and the carving needs a real light. The palms beside them are smaller so no frond crosses a face.
+- **Totems** (`totem_a..d`, each twice): how they are lit is under The totems' lamps and glow. The palms beside them are smaller so no frond crosses a face.
   The light over the bottles no longer reaches the canopy (`CANOPY_LAYER`): so near, it made the straw outshine the hologram.
-- **Decision: two small shaders** (Claude's pick; the project had none). `shaders/hologram.gdshader`: brighter at the edges,
+- **Decision: two small shaders** (Claude's pick; the first of the project's five: these, two for the drinks, one for the totems). `shaders/hologram.gdshader`: brighter at the edges,
   climbing bands, drawn up from the projector, and dimming what is behind it; a standard material can only add light, which
   bright straw drowned. `shaders/outside.gdshader`: one program for sky, sea, islands, reef and fish, each with a picture and
   numbers; waves, sway and tails must move live and are per-point sums. Rain, light shafts, sun and daylight are plain
@@ -82,10 +81,10 @@ not theirs**, and nobody has listened to the music.
   VSCO 2 CE, thanks to Versilian Studios, Sam Gossner, Ivy Audio and Simon Dalzell). Tunes written for this bar.
 - Mood and sound choice: `user://bar_room.cfg`, never the cocktails file. Tests set `main.moods.keep_in = ""`.
 - **Always-on buttons come from one picture** (`textures/buttons.png`, `tools/bake_buttons.gd`): drawn as shapes each cost
-  over 20 draws a frame. The card's own buttons still are, but the card is only redrawn when it changes (an open card at rest: about 111 draws in all; 223 before).
+  over 20 draws a frame. The card's own buttons still are, but the card is only redrawn when it changes (an open card at rest: about 125 draws in all; 223 before).
 - Turning off shadow meshes, detail levels and tangents in the models' imports saved 3 MB; new models want the same.
 
-## The backlit bar and the moods' light (2026-12-29, branch `bar-glow`)
+## The backlit bar and the moods' light (2026-12-29, not live yet)
 
 The user's words (through the orchestrator): "The drinks on the bar should be back lit like at fancy bars, and the lighting
 in the bar needs to change to match the mood". **Everything below is our pick**, not seen by them yet:
@@ -94,7 +93,7 @@ in the bar needs to change to match the mood". **Everything below is our pick**,
   that wash the bar's front, the inside of the canopy and the foot of the seating (`tools/build_bar_glow.py`).
 - Sunset: golden amber, coral stone. Storm: lamps low and amber, violet stone and shelves. Deep sea: blue lamps, aqua stone and
   shelves, the lanterns left warm. All of it is numbers in `moods/*.tres` (`backlight`, `cove`, `shelf`, lamps, roof...), turning
-  over with the mood. `totem_uplight` and `totem_glow` are there for the totems, which are lit by other code.
+  over with the mood.
 - How it is faked: the stone and shelf panels are one pale picture (`onyx.png`) coloured by the mood; spilled light is
   added pictures (`bar_wash`); drinks, ice and glass get the uniform `back` in the two drink shaders, which brings out the
   drink's **own** colour, brightest at its foot. Light cannot pass a mug, so one round light in the middle, that only the
@@ -136,9 +135,13 @@ is our pick**, and they have not seen it yet: which vessels, every design, the w
   turns unknown glasses to `rocks` and drops unknown fields without changing `edited`; `merge` mends that from a device
   that still has the full copy (`_worn_down`). A device that never had it cannot.
 
-## The joined room (moods, glasses, ingredients)
+## The joined room (what is live), and the next version
 
-- Costs at 390x844, 2026-12-28: six drinks 87 to 89 draws and 272k to 283k triangles by mood (deep sea dearest); 56 dressed
+- **The next version** (2026-12-29, branch `next2`: loading totem, backlit bar, spotlight, menu card, recipe screen, totem lights). At
+  390x844: six drinks 99 to 101 draws and 282k to 293k triangles by mood; 56 dressed drinks up to 127 draws and 337k; an open card at
+  rest about 125 draws. 126 programs at first load, as live. Game file 17.1 MB, and 0.4 MB of loading pictures. Chrome on this PC: 20 s the
+  first time, 2.5 s after (live, measured the same way: 19 s and 1.8 s; the time is the programs', and varies with the PC's own cache).
+- What is live, 2026-12-28: six drinks 87 to 89 draws and 272k to 283k triangles by mood (deep sea dearest); 56 dressed
   drinks up to 117 draws and 338k. Game file 16.5 MB. **Aim (ours): under 320k in the opening view, file under 20 MB.**
   `tests/costs.gd` lists what each thing in the opening view costs.
 - What was thinned because the camera never comes near it: parts named in `light={...}` in the build scripts' `S.export` (the .blend
@@ -151,7 +154,7 @@ is our pick**, and they have not seen it yet: which vessels, every design, the w
   (126 programs; desktop Chrome on this PC: about 30 s the first time, 3 s after; the live version 26 s and 78 programs).
 - A model whose name ends in `_wheel` vanishes on import (Godot makes it a vehicle's wheel): keep `nodes/use_name_suffixes=false`.
 
-## The loading screen (2026-12-29, on branch `loading-totem`, not live yet)
+## The loading screen (2026-12-29, not live yet)
 
 The user's words: "Can we make the loading screen the totem pole rotating". The rest is our pick: the round-eyed totem with the
 grinning head (`totem_b`, the one that reads best small), a 7.5 s turn, the lamp glow, a gold line while files download.
@@ -170,7 +173,7 @@ grinning head (`totem_b`, the one that reads best small), a 7.5 s turn, the lamp
 - Pictures: `sh tools/make_loading_sheet.sh <scratch folder>` -> `build/loading_totem.avif` (370 KB) and `.webp` (573 KB, only for
   browsers without AVIF). An export does not touch them. Check: `node tests/loading.cjs build <out> chrome 390x844 3 page`.
 
-## A drink in the spotlight (2026-12-29, branch `drink-spotlight`, not live)
+## A drink in the spotlight (2026-12-29, not live yet)
 
 The user's words: "When you focus in on a drink the background should go dim and a spot light should shine on the drink, and
 it should slowly rotate if you are not interatcing with it". The numbers and the way are ours.
@@ -188,7 +191,7 @@ it should slowly rotate if you are not interatcing with it". The numbers and the
 - It turns 22 degrees a second, stops under a finger on the drink, starts again 2 s after the last is lifted; also while the card is
   read, scrolled or edited. All of these are in the dev panel. `tests/focus.gd` checks and photographs it.
 
-## The menu card (2026-12-29, branch `drink-spotlight`, not live)
+## The menu card (2026-12-29, not live yet)
 
 The user's words: "The recipe pops up too fast, or the camera moves to slow (the drink shouldnt be hidden in the transition) the
 recipe ui should be a 3d diagetic menu card that slides up not just an image". The way it is done is ours.
@@ -202,7 +205,7 @@ recipe ui should be a 3d diagetic menu card that slides up not just an image". T
 - **Decision: a GUI in 3D** (method Claude's pick). Godot's usual pattern (its "GUI in 3D" demo): the Control tree in a SubViewport, its
   picture on a mesh, touches turned into places on the mesh and pushed in. Ours differs in four ways. No Area3D: a ray against the card's
   plane is enough. The picture is drawn at the size it has on screen (sharp at 3x) and **only when something on it changes**, so a resting card is
-  about 111 draws in all, not 223. Its face wears `outside.gdshader` with `as_drawn` (undoes the filmic tone curve, or small print goes
+  about 125 draws in all, not 223. Its face wears `outside.gdshader` with `as_drawn` (undoes the filmic tone curve, or small print goes
   pale), so it needs no program of its own: 126 at first load and 127 after the first opening, as before. And the keyboard:
 - **Phone keyboard**: Godot gives a browser keyboard's words to the window's own focus, and allows one focus a window, so a field in a
   SubViewport never hears them. `_listen_to_page` reads them from the page's hidden text boxes too. Never give a window control the focus to
@@ -211,13 +214,15 @@ recipe ui should be a 3d diagetic menu card that slides up not just an image". T
 - Alternatives turned down: the flat panel swapped in when the card is at rest (it jumps, and is an image again); a Label3D card (no fields).
 - Buttons and rows on the card are still drawn as shapes, but only while it is redrawn. `tests/menu.gd` works all of it by touch.
 
-## Making a recipe (2026-12-29, branch `drink-spotlight`, not live)
+## Making a recipe (2026-12-29, not live yet)
 
 The user's words: "The making a new recipe ui needs work as well". They did not say what was wrong; the design is ours (they were shown a
 mockup of the first page and the picker).
 
 - `scripts/ui/drink_editor.gd`, on the menu card. One thing at a time: four paper tabs in any order (name and ingredients; glass and
-  colour; ice, garnish, extras; stars, method, garnish words, notes). Glasses and garnishes stand in grids that fit the page (`SymbolStrip.grid`).
+  colour; ice, garnish, extras; stars, method, garnish words, notes). Glasses and garnishes stand in grids that fit
+  the page: six or seven to a row, whichever lets the symbols be bigger without scrolling (`_fit`; about 48 px on a phone). The umbrella's papers
+  come up between the cross and the tick, so nothing moves when they do.
 - **An ingredient**: a picture picked, then its amount by tapping a number and a unit; the plus between cross and tick goes straight to the
   next. The picker offers the ingredients already on the bar first, in the user's own spelling, then `OFFERED` (every name there must find
   a picture; the test checks). Words typed that are no match can be taken as they are. Lines are dragged by their handle.
@@ -231,7 +236,7 @@ mockup of the first page and the picker).
   a few swipes and 90 letters.
 - A field filled from outside (`MenuCard.typed`) does not say `text_changed` by itself: it is said for it.
 
-## The totems' lamps and glow (2026-12-29, branch `totem-glow`, not live)
+## The totems' lamps and glow (2026-12-29, not live yet)
 
 The user's words: "The tikis need spot lights from below looking up at them and like glowing eyes or mouths or led rim
 enhancements (also keep the plain wood versions)". Which totem glows how, the colours and strengths are our pick; so is all eight glowing.
@@ -324,7 +329,7 @@ on the left.
   editable .blend with every part separate, then joined one mesh per material for the .glb (about 14 draws for the
   round room). UVs are laid in the scripts (round and along poles, flat per face elsewhere).
 - All colour is in the tiling pictures in `textures/` (painted by `tools/make_textures.py`); custom shaders only where a
-  standard material cannot do it: two for the moods, two for the drinks (see their sections).
+  standard material cannot do it: two for the moods, two for the drinks, one for the totems (see their sections).
 - Pictures are imported as Basis Universal (`compress/mode=4` in `textures/*.import`): less than half the size and
   it looks the same. New pictures need that setting too, with mipmaps on; the default is neither.
 - After any model change: `inside_out.py` and `look.py` from
@@ -365,9 +370,15 @@ on the left.
   `main.gd` now switches it on always, and ignores the mouse for 0.8 s after a finger so one tap is not two.
 - Tap sizes are in the page's own pixels (`_screen_px()`), not UI units: 14 units was 8 px on a phone, 4 px on its side.
   The bar stays put until a press has moved past the tap wobble; before that a slightly shaky tap flung it round.
+- iPhone Safari zooms in on a text field under 16 px, and Godot's hidden ones are 13: `head_include` sets them to 16.
 - `tests/shots.gd` reads the real save file (the user's list on this PC), so it must never write.
 
-## State (2026-12-28)
+## State (2026-12-29)
+
+**Not live yet: branch `next2`**, which joins the loading totem, the backlit bar, the spotlight and menu card, the recipe screen and the totems'
+lights. It waits for the user's "push", and goes out with the site's `station-tiki-door`. Checked: `save`, `taps`, `menu`, `new_drink`, `opening`
+(three sizes), and one run each in Chrome and WebKit with odd finger numbers on a list saved by the live version: nothing lost, a new drink saved
+whole. **Not checked**: a real iPhone (does the totem turn while loading, frame rate, typing, no zoom), a real signed-in save.
 
 **Live since 2026-12-28: the joined room** (finished room, moods, glasses and dressing, ingredients), on the user's "Push"
 (through the orchestrator). The commit is the one in the site page's `?v=`; site PRs are listed in the notes file (`tiki-bar.md`).
