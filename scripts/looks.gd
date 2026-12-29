@@ -12,7 +12,16 @@ const PICTURED := {  # name: roughness
 ## follow the mood only needs its name here.
 const GLOWS := {"neon": 1.0, "juke_tubes": 2.0, "juke_plate": 1.7, "juke_beam": 0.75}  # and how strongly (over 1 blooms)
 
+const CARVED := ["totem", "totem_lit", "juke_body"]
+
+static var uplight := 1.0  # the lamps at the totems' feet, and what glows on the totems: strengths, 0 = off
+static var totem_glow := 1.0
+static var totem_breath := 0.14  # how far that glow slowly sinks and swells, 0..1
+
 static var _made := {}
+static var _carved := {}
+static var _totem_up := Color(1.0, 0.6, 0.3)
+static var _totem_glow := Color(1.0, 0.42, 0.24)
 static var _glow := Color("ff7a45")
 static var _glowing: Array[BaseMaterial3D] = []
 
@@ -91,12 +100,6 @@ static func named(id: String) -> StandardMaterial3D:
 				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 				m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 				m.albedo_color = Color(0.3, 0.9, 0.95, 0.13)
-			"totem", "juke_body":  # their own sheets: painted wood, and its grain and small cuts as a normal picture
-				var sheet := "totems" if id == "totem" else "jukebox"
-				m.albedo_texture = load("res://textures/%s.png" % sheet)
-				m.normal_enabled = true
-				m.normal_texture = load("res://textures/%s_normal.png" % sheet)
-				m.roughness = 0.6 if id == "totem" else 0.5
 			"juke_tubes", "juke_plate", "juke_beam":  # painted in greys: the mood gives the colour
 				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 				m.albedo_texture = load("res://textures/jukebox.png")
@@ -106,6 +109,8 @@ static func named(id: String) -> StandardMaterial3D:
 					m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 					m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			"bar_wash":  # light spilling from hidden strips, added to what it falls on
+				return _keep(id, OutsideScene.light("halo", Color(0, 0, 0, 0)))
+			"totem_halo":  # the lamps at the totems' feet: their lenses and the haze over them
 				return _keep(id, OutsideScene.light("halo", Color(0, 0, 0, 0)))
 			"daylight":  # what comes in at the portholes
 				return _keep(id, OutsideScene.light("halo", Color(0, 0, 0, 0)))
@@ -117,6 +122,49 @@ static func named(id: String) -> StandardMaterial3D:
 			_:
 				return null
 	return _keep(id, m)
+
+
+## The carved wood with a light picture of its own (shaders/totem.gdshader): "totem" is the plain wood, "totem_lit" the same
+## with its eyes, mouth or edges glowing. Both have the lamps at their feet.
+static func carved(id: String) -> ShaderMaterial:
+	if _carved.has(id):
+		return _carved[id]
+	var m := ShaderMaterial.new()
+	m.resource_name = id
+	m.shader = load("res://shaders/totem.gdshader")
+	var sheet := "jukebox" if id == "juke_body" else "totems"
+	m.set_shader_parameter("wood", load("res://textures/%s.png" % sheet))
+	m.set_shader_parameter("cuts", load("res://textures/%s_normal.png" % sheet))
+	m.set_shader_parameter("rough", 0.5 if id == "juke_body" else 0.6)
+	if id != "juke_body":
+		m.set_shader_parameter("light", load("res://textures/totems_light.png"))
+	_carved[id] = m
+	return m
+
+
+## The mood's two totem colours, at the strengths above. (The haze is faint, and belongs to the lamps.)
+static func light_totems(up: Color, glow: Color) -> void:
+	_totem_up = up
+	_totem_glow = glow
+	for id: String in ["totem", "totem_lit"]:
+		var m := carved(id)
+		m.set_shader_parameter("up_colour", Vector3(up.r, up.g, up.b))
+		m.set_shader_parameter("up", uplight * 2.6)
+		m.set_shader_parameter("glow_colour", Vector3(glow.r, glow.g, glow.b))
+		m.set_shader_parameter("glow", totem_glow if id == "totem_lit" else 0.0)
+		m.set_shader_parameter("breath", totem_breath)
+		m.set_shader_parameter("hot", 0.28 * clampf(1.0 - (glow.r - glow.b), 0.0, 1.0))  # fire keeps its orange; cool lights go paler
+	named("totem_halo").albedo_color = Color(up.r, up.g, up.b, clampf(uplight * 0.55, 0.0, 1.0))
+
+
+## After a strength has been changed (the dev panel).
+static func relight_totems() -> void:
+	light_totems(_totem_up, _totem_glow)
+
+
+## The look a model's material name stands for, or null.
+static func look(id: String) -> Material:
+	return carved(id) if id in CARVED else named(id) as Material
 
 
 static func _keep(id: String, m: StandardMaterial3D) -> StandardMaterial3D:
@@ -149,10 +197,10 @@ static func dress(root: Node) -> void:
 		var mi := n as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(s)
-			var look := named(src.resource_name) if src else null
-			if look:
-				mi.set_surface_override_material(s, look)
-			_glows(look if look else src)
+			var its := look(src.resource_name) if src else null
+			if its:
+				mi.set_surface_override_material(s, its)
+			_glows(its if its else src)
 
 
 ## Melts many copies of models into one mesh a material: a whole shelf of bottles is one draw.
@@ -174,18 +222,18 @@ static func melt(items: Array) -> MeshInstance3D:
 				up = up.get_parent()
 			for s in mi.mesh.get_surface_count():
 				var src := mi.mesh.surface_get_material(s)
-				var look: Material = named(src.resource_name) if src else null
-				if look == null:
-					look = src
-				if not tools.has(look):
+				var its: Material = look(src.resource_name) if src else null
+				if its == null:
+					its = src
+				if not tools.has(its):
 					var st := SurfaceTool.new()
 					st.begin(Mesh.PRIMITIVE_TRIANGLES)
-					tools[look] = st
-				(tools[look] as SurfaceTool).append_from(mi.mesh, s, where * local)
+					tools[its] = st
+				(tools[its] as SurfaceTool).append_from(mi.mesh, s, where * local)
 	var mesh := ArrayMesh.new()
-	for look in tools:
-		(tools[look] as SurfaceTool).commit(mesh)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, look)
+	for its in tools:
+		(tools[its] as SurfaceTool).commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, its)
 	var out := MeshInstance3D.new()
 	out.mesh = mesh
 	return out

@@ -83,6 +83,45 @@ func _ready() -> void:
 		"How long the open drink stays as you left it after you let go of it, in seconds, before it starts turning again. "
 		+ "0 = at once, 30 = half a minute. Default 2.",
 		func(x): main.turn_pause = x)
+	_slider(v, "Totems: uplights", 0.0, 8.0, Looks.uplight, 0.05,
+		"How strongly the lamps in the planters light the totems from below, with the haze over them. 0 = off, and the totems have the "
+		+ "soft warm light they had before the lamps; 8 = glaring, the carving burnt out near the foot. Default 1. The colour is the mood's.",
+		func(x):
+			Looks.uplight = x
+			Looks.relight_totems()
+			main.room.set_faces())
+	_slider(v, "Totems: glow", 0.0, 8.0, Looks.totem_glow, 0.05,
+		"How brightly the glowing totems' eyes, mouths and edges shine, and the light they throw on the wood round them. 0 = dark, the same "
+		+ "as plain wood; 8 = blazing, the shapes lost in the light. Default 1. The colour is the mood's.",
+		func(x):
+			Looks.totem_glow = x
+			Looks.relight_totems())
+	_slider(v, "Totems: breathing", 0.0, 1.0, Looks.totem_breath, 0.01,
+		"How far that glow slowly sinks and swells, once in about 8 seconds. 0 = quite steady, 1 = nearly out and back to twice as bright. Default 0.14.",
+		func(x):
+			Looks.totem_breath = x
+			Looks.relight_totems())
+	var names := ["snarler", "shouter", "dreamer", "grinner"]
+	var boxes: Array[CheckBox] = []
+	var row := HBoxContainer.new()
+	v.add_child(row)
+	var all := CheckBox.new()
+	all.text = "Totems glow"
+	all.tooltip_text = "All eight totems glowing, or all plain wood. The eight small boxes do one each."
+	all.button_pressed = true
+	row.add_child(all)
+	for k in 8:
+		var b := CheckBox.new()
+		b.text = str(k)
+		b.button_pressed = main.room.totem_glows(k)
+		b.tooltip_text = "The %s, place %d (%s): ticked = glowing, not ticked = plain wood. To keep a choice, set it in TOTEM_GLOWS in bar_room.gd." \
+			% [names[k % 4], k, ["at the back", "back left", "left", "front left", "at the front", "front right", "right", "back right"][k]]
+		b.toggled.connect(func(on: bool): main.room.glow_totem(k, on))
+		row.add_child(b)
+		boxes.append(b)
+	all.toggled.connect(func(on: bool):
+		for b in boxes:
+			b.button_pressed = on)
 	var reset := Button.new()
 	reset.text = "Put back the six classics"
 	reset.tooltip_text = "Mai Tai, Zombie, Painkiller, Jungle Bird, Navy Grog and Daiquiri go back to how they first were " \

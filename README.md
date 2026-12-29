@@ -110,6 +110,7 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
   version's files, two accounts on one browser, damage, unknown glasses and fields) and of reading a drink's words. Run it after any change to `drink_book.gd` or `account_link.gd`.
 - `tests/ingredients.gd`: about 430 ingredient names and the picture each must get. Run it after any change to `ingredient_match.gd`.
 - `tests/cards.gd`: stills of the starters' cards and an awkward made-up drink (scratch list).
+- `tests/totem_glow.gd`: the totems glowing beside plain, close and across the room, in each mood (scratch list).
 - `tests/views.gd`: the room from round the bar, above, behind the counter and at a booth, with costs (scratch list).
 - `tests/moods.gd`: stills and costs of every mood (scratch list). `tests/mood_cycle.gd`: round all the moods five times, one
   of them hurried, with the music on: nothing the game holds may grow.

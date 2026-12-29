@@ -101,7 +101,7 @@ in the bar needs to change to match the mood". **Everything below is our pick**,
   counter's drinks are on (`BACKLIT_LAYER`), draws their rims. No new shader programs (126 before and after).
 - The lamps' colour reaches drinks only by a quarter (`DrinkModels._calm`), or a red drink went grey in the blue room.
 - Anything added must be drawn below render priority 20, so the dark sheet behind an open drink covers it. A drink over its
-  card gets no backlight (`Moods._backlight`, by `_shown_drink()`).
+  card gets no backlight (`Moods._backlight`, by `main.light.on`).
 
 ## The glasses and what stands in them (2026-12-28, live the same day)
 
@@ -230,6 +230,27 @@ mockup of the first page and the picker).
 - A whole drink (name, four ingredients, glass, colour, ice, two garnishes, method, stars) is 27 taps and 16 letters; before, about 21 taps,
   a few swipes and 90 letters.
 - A field filled from outside (`MenuCard.typed`) does not say `text_changed` by itself: it is said for it.
+
+## The totems' lamps and glow (2026-12-29, branch `totem-glow`, not live)
+
+The user's words: "The tikis need spot lights from below looking up at them and like glowing eyes or mouths or led rim
+enhancements (also keep the plain wood versions)". Which totem glows how, the colours and strengths are our pick; so is all eight glowing.
+
+- **Snarler (a)**: ember eyes on both faces. **Shouter (b)**: fire down the throat, teeth and tongue dark against it, the small grin lit from behind, a
+  point in each drilled eye. **Dreamer (c)**: thin lines of light along the leaf, the brow, the lids and the beard. **Grinner (d)**: lit rings in
+  the belly, both eyes lit whole, a glint up each front feather. Drawn in `GLOWS` in `tools/bake_totem_light.py`.
+- **Plain or glowing, by place**: `TOTEM_GLOWS` in `bar_room.gd` (0 at the back, on round by the left; k and k + 4 are the same carving), or
+  `room.glow_totem(k, false)`. Same model and wood picture either way: the models, .blend and pictures of the plain ones are untouched.
+- **No real lights.** `textures/totems_light.png` holds, for every spot of the carving: red = the light of two lamps at the foot, with its shadows;
+  green = what glows; blue = that glow on the wood round it. Lamps and glow were really there in Cycles. The brass lamps are
+  `models/totem_uplight.glb` (their places must match `LAMPS` in the bake); their lenses and haze are the `halo` picture, added.
+- The old warm light (`faces`, `TOTEM_LAYER`) is off while the lamps are on, and comes back as the dev panel's "Totems: uplights" goes to 0.
+- Colours: `totem_uplight` and `totem_glow` in the mood files. Strengths and breathing: `Looks.uplight`, `totem_glow`, `totem_breath`.
+  An open drink's dark sheet covers them by itself.
+- **Decision: one more small shader, `shaders/totem.gdshader`** (Claude's pick), for the totems AND the jukebox's body, instead of the standard
+  material they shared. A standard material can add one light picture in one colour; this needs two colours, or a second skin drawn over each
+  totem. Swapping both keeps the first load at 126 programs. Keep them on the same one.
+- On a phone's opening view no totem shows: one is straight behind the bottle tower and the next two are off the sides. They show from about 15 degrees round.
 
 ## The round bar (built 2026-12-26, live 2026-12-27, layout stage)
 

@@ -105,8 +105,8 @@ func _process(delta: float) -> void:
 	var wave: float = _last["shimmer"]
 	day.a = day.a * (1.0 + wave * sin(_clock * 1.7) + 0.5 * wave * sin(_clock * 2.9 + 1.0)) + 0.55 * (view.flash if view else 0.0)
 	Looks.named("daylight").albedo_color = day
-	if not is_equal_approx(_focus, _shown_drink()):
-		_focus = _shown_drink()
+	if not is_equal_approx(_focus, main.light.on):
+		_focus = main.light.on
 		_backlight()
 
 
@@ -122,7 +122,8 @@ static func _values(m: RoomMood) -> Dictionary:
 		"high_colour": m.high_colour, "ambient": m.ambient, "ambient_colour": m.ambient_colour, "exposure": m.exposure,
 		"lanterns": m.lanterns, "shelf": m.shelf, "pools": m.pools, "daylight": m.daylight, "shimmer": m.shimmer,
 		"veil": m.veil, "glow": m.glow,
-		"backlight": m.backlight, "backlight_power": m.backlight_power, "cove": m.cove, "cove_power": m.cove_power}
+		"backlight": m.backlight, "backlight_power": m.backlight_power, "cove": m.cove, "cove_power": m.cove_power,
+		"totem_uplight": m.totem_uplight, "totem_glow": m.totem_glow}
 
 
 func _look(v: Dictionary) -> void:
@@ -148,6 +149,7 @@ func _look(v: Dictionary) -> void:
 	_backlight()
 	var cove: Color = v["cove"]
 	Looks.named("bar_wash").albedo_color = Color(cove, clampf(v["cove_power"], 0.0, 4.0))
+	Looks.light_totems(v["totem_uplight"], v["totem_glow"])
 
 
 ## The lit stone on the counter, and what it does to the drinks. The drink over its card has left it behind.
@@ -160,13 +162,7 @@ func _backlight() -> void:
 	_room.behind.light_color = c
 	_room.behind.light_energy = 9.0 * power
 	var lit := Color(c.r * power, c.g * power, c.b * power)
-	DrinkModels.backlight(lit, lit * (1.0 - _shown_drink()))
-
-
-## 0 = the bar, 1 = a drink over its card. main.light.on once the drink's spotlight (drink_light.gd) is in, main._focus before.
-func _shown_drink() -> float:
-	var light: Variant = main.get("light")
-	return float(light.on) if light != null else float(main.get("_focus"))
+	DrinkModels.backlight(lit, lit * (1.0 - main.light.on))
 
 
 ## The dev panel's knobs: changes one of the numbers the room is lit by, until the mood is changed.

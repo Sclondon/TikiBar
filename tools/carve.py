@@ -45,6 +45,7 @@ class Log:
         self.th = ((np.arange(self.half) + 0.5) / self.half * np.pi).astype(np.float32)
         self.z = ((np.arange(self.rows) + 0.5) / self.rows * tall).astype(np.float32)
         self.D = np.zeros((self.rows, self.half), np.float32)  # carving, on top of the turned shape
+        self.glow = np.zeros((self.rows, self.half), np.float32)  # what shines by itself (bake_totem_light.py)
         self.etch = np.zeros((self.rows, self.half), np.float32)  # fine cuts the light mesh leaves to the pictures
         self.prof = np.full(self.rows, r0, np.float32)
         self.tint = np.zeros((self.rows, self.half), np.float32)  # paler wood (teeth)
@@ -73,6 +74,7 @@ class Frame:
         self.T = log.tint[a:b]
         self.K = log.dark[a:b]
         self.E = log.etch[a:b]
+        self.G = log.glow[a:b]
         self.th = np.broadcast_to(log.th[None, :], self.D.shape)
         self.u = np.broadcast_to((log.th * log.r0 / s)[None, :], self.D.shape)
         self.v = np.broadcast_to(((log.z[a:b] - z0) / s)[:, None], self.D.shape)
