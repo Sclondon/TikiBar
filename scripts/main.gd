@@ -119,8 +119,8 @@ func _build_world() -> void:
 
 
 func _refresh_drinks() -> void:
-	var turned: bool = hud.card.read_only == book.mine  # the owner, as it turns out, or not any more
-	hud.card.read_only = not book.mine
+	var turned: bool = hud.card.read_only == book.can_edit  # somebody who may change the drinks, as it turns out, or not any more
+	hud.card.read_only = not book.can_edit
 	if turned and hud.card.editing:
 		deselect()
 	for n in _drink_nodes.values():
@@ -524,7 +524,7 @@ func deselect() -> void:
 
 
 func _on_add() -> void:
-	if not book.mine or book.drinks.size() >= max_drinks():
+	if not book.can_edit or book.drinks.size() >= max_drinks():
 		return
 	var d := DrinkBook.blank()
 	_selected = d["id"]

@@ -342,36 +342,30 @@ on the left.
 
 ## One bar for everybody (2026-12-30, built, not live yet)
 
-The user's words: "It shouldn't be per account, everyone should see the recipes that I get to make". Our reading: he alone adds, edits,
-deletes and stars; everybody else sees his drinks and opens their cards, with no plus, pencil, bin or stars to tap (his stars show if given).
+The user's words: "It shouldn't be per account, everyone should see the recipes that I get to make". Then, told that going by the site's
+admin list means every admin could edit it and not only him: "Use the admin list". So everybody sees one bar and opens its cards; the site's admins
+add, edit, delete and star; nobody else has a plus, pencil, bin or star to tap (stars given do show).
 
-- **Who the owner is** is the server's to say: his account id in `TIKI_BAR_OWNER_ID` (a Railway variable, beside the site's
-  `ADMIN_USER_IDS`; `server/utils/tikiBarOwner.js`). Not a username (it can be changed, then taken) and not "an admin" (there are others).
-- `GET /tiki-bar/drinks` gives anybody the drinks of the owner's save and whether they are the owner. `PUT /pet-save/tikibar` is refused (403)
-  to everybody else. The owner's saving is as below: same table, same joining, so nothing had to be moved.
-- In the game: `DrinkBook.mine`. In the browser it is false until the page says `owner: true`; while false nothing can be changed, saved or sent.
-  A new drink field must also be let through by `publicDrinks` in the site's `server/routes/tikiBar.js`, or visitors will not get it.
-- Not fetched: the last list shown on that device, or an empty counter; asked again every 20 s. Starters only when the owner has saved nothing.
-- Visitors' own lists from before stay on their accounts and devices, unread. One exception: a list made signed out on a device where the
-  owner later signs in joins his (it cannot be told from his own).
-- **Going live, in this order**: the Railway variable, the site (its `?v=` is this game's commit), then the game. The old game works with the
-  new site; the new game with the old site shows everybody the starters (and changes nothing).
-
-## Saving to the owner's account (2026-12-26: the user asked for it; the rules are Claude's)
-
-- Path: `drink_book.gd` -> `account_link.gd` -> window messages -> the site's `src/pages/TikiBar/page.tsx` ->
-  `usePetSave(session, "tikibar", 0)` -> `/pet-save/tikibar` (table `pet_saves`, one JSON for each account).
-- Never lose the list: nothing is sent until the account's list has been fetched and joined in; a failed fetch is asked
-  again every 20 s. Each drink carries `edited` (ms; 0 = an untouched starter). Joining: the newest copy of a drink
-  wins; one found on only one side is kept, except untouched starters, which never add to an account's list.
-- `deleted` holds which edit was thrown away, not when: a deletion never takes a copy edited since on another device.
-- Files: `cocktails.json` (signed out), `cocktails_<account>.json`, `cocktails_last.json` (whose the desktop build shows),
-  `cocktails_bar.json` (the bar as last shown here). The
-  signed-out list goes to the first account to sign in on that browser and is then marked `claimed_by`. Version 1 files
-  (no edit times) are compared with the starters, so never change a starter's text without keeping the old one to compare.
-- Why joined drink by drink and not "last save wins": an old tab on a phone would wipe what was added on the PC. The game
-  asks again whenever its page comes back to the front.
-- Known limits: a whole drink wins, not each field; past 56 drinks (two lists joined) the rest are kept but not shown.
+- **Who may edit** is the server's to say: `isAdminUser` (`ADMIN_USER_IDS` / `ADMIN_EMAILS` on Railway), never an agent key. Not confirmed that the
+  user's own account is on that list (he asked to be on 2026-11-30; it had not been done that day).
+- **Where it is kept**: one row, `tiki_bar` (site: `server/db/migrations/20261230_tiki_bar.sql`, `server/routes/tikiBar.js`), as {drinks, deleted}.
+  `GET /tiki-bar/drinks` gives anybody the drinks alone; `POST /tiki-bar/open` and `PUT /tiki-bar/drinks` are for admins.
+- **Joined drink by drink, on the server, one at a time** (row lock), so two admins at once lose nothing. `server/tikiBar/bar.js` `merge` and
+  `DrinkBook.merge` are the same sums: each drink carries `edited` (ms; 0 = an untouched starter) and the newest copy wins; `deleted` holds which edit was
+  thrown away, not when, so a copy changed since by somebody who had not heard is kept. Why not "last save wins": an old tab on a phone would wipe
+  what was added on the PC.
+- **Lists from before** (everybody had one, in `pet_saves` and on their devices): an admin's join the bar when they open it (`joinOld` in bar.js), as often as
+  they like with the same result. It only adds; whose starter was whose is remembered in `joined`. Two admins who both rewrote the same starter
+  get two; one only starred by the later admin does not come again if the bar's has been changed or taken off. The old rows and files are never
+  written again. Everybody else's are left alone.
+- In the game: `DrinkBook.can_edit`. In the browser it is false until the page says `canEdit: true`; while false nothing can be changed or sent.
+  An admin's changes that have not got through wait in `cocktails_edit_<account>.json` and go up next time.
+- A new drink field must also be let through by `publicDrinks` in bar.js, or visitors will not get it. If a starter's recipe changes here, change
+  `server/tikiBar/starters.js` with it.
+- Not fetched: the last list shown on that device, or an empty counter; asked again every 20 s. Starters while nobody has put a drink on the bar.
+- A game kept by a browser from before (it says HELLO with no `version`) is answered as it always was: a list of its own at `/pet-save/tikibar`.
+- **Going live, in this order**: the site (its `?v=` is this game's commit), then the game straight after.
+- Known limits: a whole drink wins, not each field; past the counter's 56 places the rest are kept but not shown.
 
 ## Gotchas met here
 

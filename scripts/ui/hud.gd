@@ -19,7 +19,7 @@ var dev: DevPanel
 
 var _corner_taps: Array = []
 var _up := false
-var _mine := false
+var _can_edit := false
 var _hint_t := 0.0
 
 
@@ -120,8 +120,8 @@ func _show_buttons() -> void:
 	mood_button.visible = clear
 	sound_button.visible = clear
 	_up = menu.up()
-	_mine = main.book.mine
-	add_button.visible = _mine and not _up
+	_can_edit = main.book.can_edit
+	add_button.visible = _can_edit and not _up
 
 
 func show_mood(icon: String, sound_on: bool) -> void:
@@ -162,7 +162,7 @@ func hide_hint() -> void:
 
 
 func _process(delta: float) -> void:
-	if _up != menu.up() or _mine != main.book.mine:  # the card has just gone, or come; or we know now who this is
+	if _up != menu.up() or _can_edit != main.book.can_edit:  # the card has just gone, or come; or we know now who this is
 		_show_buttons()
 	_hint_t += delta
 	if hint.visible:

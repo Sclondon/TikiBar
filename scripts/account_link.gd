@@ -1,16 +1,19 @@
 class_name AccountLink
 extends Node
-## Fetches the bar's drinks, and keeps the owner's DrinkBook on his account, through the page the game is shown in (the site's /tiki-bar, also what the
-## arcade cart opens). Window messages:
-##   game -> page   {type: "TIKIBAR_HELLO"}: what is on the bar, and is this its owner? Asked at start, when the page comes back to the front or
-##                  online, and again after a while when the list could not be fetched
-##   page -> game   to the owner: {type: "TIKIBAR_ACCOUNT", owner: true, who: <account id>, save: <his list, or null>}
-##                  to anybody else: {type: "TIKIBAR_ACCOUNT", owner: false, drinks: <the owner's, or null if he has saved none>}
-##                  either with failed: true when it could not be fetched
-##   game -> page   {type: "TIKIBAR_SAVE", who: <account id>, save: <the whole list>}: after every change by the owner
-## Only an answer that says `owner` makes the list one to change (and the server takes it from nobody else).
-## Nothing is sent until the account's own list has been fetched and taken in, so a list that could not be fetched is
-## never written over. Only the page the game is in is listened to, and only when it is the site or this machine.
+## Fetches the bar's drinks and, for somebody who may change them, sends the changes, through the page the game is shown in
+## (the site's /tiki-bar, also what the arcade cart opens; its side is src/pages/TikiBar/bar.ts). Window messages:
+##   game -> page   {type: "TIKIBAR_HELLO", version: 2}: what is on the bar, and may whoever is here change it? Asked at
+##                  start, when the page comes back to the front or online, and again after a while when it failed
+##   page -> game   {type: "TIKIBAR_BAR", canEdit: false, drinks: <the drinks, or null if nobody has put any on it>}
+##                  or, to an admin of the site: canEdit: true, who: <account id>, bar: {drinks, deleted}, or null;
+##                  with joined: true after a JOIN, saved: true after a CHANGE; or failed: true and nothing else to go by
+##   game -> page   {type: "TIKIBAR_JOIN", who, list}: the drinks an admin has here from when everybody had a list of their
+##                  own; once
+##                  {type: "TIKIBAR_CHANGE", who, list}: the whole list, after every change
+## Nothing is sent until the bar has been fetched and taken in, and the site joins what it is sent to what it has, drink by
+## drink, so nothing is written over. It takes changes from admins only, whatever is said here.
+## (Version 1 of the game asked with no version and is answered as it always was: a list of your own on your account.)
+## Only the page the game is in is listened to, and only when it is the site or this machine.
 
 const PAGES := "^https://([a-z0-9-]+\\\\.)*(waysidestation\\\\.com|scareathon\\\\.rip)$|^http://(localhost|127\\\\.0\\\\.0\\\\.1)(:\\\\d+)?$"
 const TRY_AGAIN := 20.0  # seconds
@@ -18,11 +21,12 @@ const TRY_AGAIN := 20.0  # seconds
 var book: DrinkBook
 var hosted := false  # inside another page
 var answered := false  # the page has said something, if only that it could not find out
-var linked := false  # the account's list has been taken in: changes go up
+var linked := false  # the bar has been taken in: changes go up
 var posted: Array[Dictionary] = []  # what was said, where there is no browser to carry it (the tests)
 
 var _callback: JavaScriptObject
 var _again := 0.0
+var _joining := {}  # the old list that has been sent to join
 
 
 func _ready() -> void:
@@ -38,10 +42,10 @@ func _ready() -> void:
 	JavaScriptBridge.get_interface("window").tikiBarPage = _callback
 	JavaScriptBridge.eval("""(function () {
 		var pages = new RegExp('%s');
-		var hello = function () { window.parent.postMessage({ type: 'TIKIBAR_HELLO' }, '*'); };
+		var hello = function () { window.parent.postMessage({ type: 'TIKIBAR_HELLO', version: 2 }, '*'); };
 		window.tikiBarSay = function (message) { if (window.tikiBarOrigin) window.parent.postMessage(message, window.tikiBarOrigin); };
 		window.addEventListener('message', function (e) {
-			if (e.source !== window.parent || !pages.test(e.origin) || !e.data || e.data.type !== 'TIKIBAR_ACCOUNT') return;
+			if (e.source !== window.parent || !pages.test(e.origin) || !e.data || e.data.type !== 'TIKIBAR_BAR') return;
 			window.tikiBarOrigin = e.origin;
 			window.tikiBarPage(JSON.stringify(e.data));
 		});
@@ -63,13 +67,15 @@ func hello() -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.tikiBarHello()", true)
 	else:
-		posted.append({"type": "TIKIBAR_HELLO"})
+		posted.append({"type": "TIKIBAR_HELLO", "version": 2})
 
 
 func send() -> void:
-	if not (hosted and linked):
-		return
-	var message := {"type": "TIKIBAR_SAVE", "who": book.who, "save": book.to_save()}
+	if hosted and linked:
+		_say({"type": "TIKIBAR_CHANGE", "who": book.who, "list": book.to_send()})
+
+
+func _say(message: Dictionary) -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.tikiBarSay(%s)" % JSON.stringify(message), true)
 	else:
@@ -86,26 +92,38 @@ func _on_message(args: Array) -> void:
 
 ## Takes in what the page has said (the tests say it too).
 func receive(said: Dictionary) -> void:
-	if said.get("type") != "TIKIBAR_ACCOUNT":
+	if said.get("type") != "TIKIBAR_BAR":
 		return
-	_again = 0.0
-	linked = false
 	answered = true
+	_again = 0.0
 	var who := str(said.get("who", ""))
-	var failed: bool = said.get("failed", false) == true
-	if said.get("owner") != true or who == "":
-		if failed:
-			_again = TRY_AGAIN
-			if book.mine and who == book.who:  # the owner a moment ago: he still is, as far as anyone knows
-				return
-		var list: Variant = said.get("drinks")
-		book.visit(null if failed else DrinkBook.seeds() if list == null else list)
+	if said.get("failed", false) == true:
+		_again = TRY_AGAIN
+		if book.can_edit and who == book.who:  # they were changing it a moment ago: their copy goes on, and is sent later
+			linked = false
+			return
+		linked = false
+		book.visit(null)
 		return
-	book.switch_to(who)
-	var answer: String = "bad" if failed else book.take_account(said.get("save"))
+	if said.get("canEdit") != true or who == "":
+		linked = false
+		var list: Variant = said.get("drinks")
+		book.visit(DrinkBook.seeds() if list == null else list)
+		return
+	book.edit_as(who)
+	var answer := book.take_bar(said.get("bar"))
 	if answer == "bad":
+		linked = false
 		_again = TRY_AGAIN
 		return
 	linked = true
+	if said.get("saved", false) == true:  # (anything it still lacks has been changed since, and is on its way)
+		return
+	if said.get("joined", false) == true and not _joining.is_empty():
+		book.old_list_joined(_joining)
+	elif said.get("joined", false) != true:
+		_joining = book.old_list()
+		if not _joining.is_empty():
+			_say({"type": "TIKIBAR_JOIN", "who": who, "list": _joining})
 	if answer == "send":
 		send()

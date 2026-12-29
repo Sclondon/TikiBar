@@ -1,12 +1,12 @@
 # Tiki Bar (placeholder name)
 
 A small 3D round tiki bar where Stewart keeps his favourite cocktails. Each saved cocktail is a drink in its glass on
-the ring counter; go all the way round it and tap one for its card. Everybody sees his drinks;
-only he changes them. No scores.
+the ring counter; go all the way round it and tap one for its card. Everybody sees the same
+drinks; the site's admins change them. No scores.
 
 On the arcade as the cart **Tiki Bar**, and at its own address, https://www.waysidestation.com/tiki-bar (the cart opens
-that same page). His list is kept on his account; the site's server knows who he is
-(`TIKI_BAR_OWNER_ID`) and gives everybody else the drinks to look at.
+that same page). The drinks are kept by the site's server, which lets its admins change
+them and gives everybody else the drinks to look at.
 Godot 4.8, GL Compatibility, phone portrait first, and it fills a full desktop browser page as well.
 Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondon.github.io/TikiBar/build/.
 
@@ -21,9 +21,9 @@ Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondo
 - The coral **+** adds a drink, on four tabs in any order: its name and ingredients (pick by picture, or type to find; then tap an amount; drag
   a line by its handle), its glass (26) and colour (ten), its ice, garnish and extras (see Dressing), its stars, method and notes. The tick saves; the
   cross leaves, and asks first if anything would be lost. The + greys out when all 56 places are full.
-- Everything that changes a drink is the owner's alone: signed out, or anybody else, there is no +, pencil, bin or star to tap.
-- His list is saved on his device (in the browser that is IndexedDB) and on his account after every change; copies on two
-  devices are joined. The desktop build edits a list of its own (`user://cocktails.json`).
+- Everything that changes a drink is for the site's admins: signed out, or anybody else, there is no +, pencil, bin or star to tap.
+- A change is saved on the admin's device (in the browser that is IndexedDB) and sent to the site at once, which joins it to what
+  others have changed. The desktop build edits a list of its own (`user://cocktails.json`).
   A first visit starts from six classics: Mai Tai, Zombie,
   Painkiller, Jungle Bird, Navy Grog, Daiquiri.
 - The round button at the bottom left shows the mood that is on; tap it, or the jukebox, for the next: sunset lagoon, stormy
@@ -45,7 +45,7 @@ The words it knows are in `scripts/drink_dress.gd` (`_read_ice`, `_read_bits`), 
 | --- | --- |
 | `main.tscn`, `scripts/main.gd` | The bar scene: loads the models, lights, places drinks, picks taps |
 | `scripts/drink_book.gd` | The list: load, save, the six seed recipes, the glass and colour choices |
-| `scripts/account_link.gd` | Messages with the site's page: fetches the drinks and whether this is the owner, sends his changes |
+| `scripts/account_link.gd` | Messages with the site's page: fetches the drinks and whether this is an admin, sends their changes |
 | `scripts/bar_room.gd` | The round room: stands totems, palms, jukebox and bottles on the model's marked places; lights |
 | `scripts/looks.gd` | Shared look for each material name; melts many models into one draw a material |
 | `scripts/outside_view.gd`, `scenes/outside/` | The slot for what is outside the portholes, and the scenes for it |
@@ -109,7 +109,7 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
 
 - `tests/backlight.gd`: stills of the backlit counter close up, a clear, a dark and two mug drinks, in every mood.
 - `tests/costs.gd`: what each thing in the opening view costs.
-- `tests/save.gd`: 58 checks of saving and joining lists (starters, both sides edited, deletions, failed load, the first
+- `tests/save.gd`: 65 checks of saving and joining lists (starters, both sides edited, deletions, failed load, the first
   version's files, two accounts on one browser, visitors who may only look, damage, unknown glasses and fields) and of reading a drink's words. Run it after any change to `drink_book.gd` or `account_link.gd`.
 - `tests/ingredients.gd`: about 430 ingredient names and the picture each must get. Run it after any change to `ingredient_match.gd`.
 - `tests/cards.gd`: stills of the starters' cards and an awkward made-up drink (scratch list).

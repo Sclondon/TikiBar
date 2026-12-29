@@ -1,22 +1,23 @@
 class_name DrinkBook
 extends RefCounted
-## The list of cocktails. There is one bar, its owner's, and everybody sees the drinks on it. Only the owner changes them:
-## his list is kept on this device (on the web in IndexedDB) and on his account (AccountLink carries it). Everybody else
-## is a visitor (`mine` is false): the list is only looked at, and nothing of theirs is touched, read or sent. In the
-## browser everybody is a visitor until the site's page says this is the owner. A list never yet saved is a few classic
-## tiki drinks (Claude's pick), which the owner can edit or delete like any other.
+## The list of cocktails. There is one bar, and everybody sees the drinks on it. The site's admins may change them, on as
+## many devices as they like and two at once (AccountLink carries the list); everybody else is a visitor: with `can_edit`
+## false the list is only looked at, and nothing is changed, written down as theirs, or sent. In the browser everybody is a
+## visitor until the site's page says otherwise. A bar nobody has put a drink on is a few classic tiki drinks (Claude's
+## pick), to edit or delete like any other. The desktop build has a list of its own.
 ##
-## Files, all in `dir`: cocktails_<account>.json is this device's copy of the owner's list; cocktails.json is one made
-## here signed out, before there was one bar for everybody: it goes into the owner's when he signs in here, once;
-## cocktails_last.json says whose copy the desktop build shows; cocktails_bar.json is the bar as last shown
-## here, for until it is fetched, or when it cannot be. Visitors' own lists from before are left where they are.
+## Files, all in `dir`: cocktails_edit_<account>.json is an admin's working copy of the bar, with whatever has not got
+## through yet; cocktails_bar.json is the bar as last shown here, for until it is fetched, or when it cannot be.
+## From before, when everybody had a list of their own: cocktails_<account>.json and, made signed out, cocktails.json (which
+## the desktop build still uses). They are never written to again. An admin's are sent once, to join the bar (`old_list`,
+## cocktails_joined_<account>.json says which); a visitor's are left where they are.
 ##
 ## So that two devices never lose each other's work, every drink has the time it was last edited (`edited`, ms; 0 is a
 ## starter nobody has touched) and every deleted one leaves behind which edit of it was thrown away (`deleted`), so a
 ## copy edited since, on a device that had not heard, is kept. See `merge`.
 
 signal changed  # the drinks are different: draw them again
-signal kept  # the list was changed here and written down: the account wants it
+signal kept  # the list was changed here and written down: the bar wants it
 
 ## The vessels a drink can be in, by the names they are saved under (never rename one). The first version knew six.
 const GLASSES := GlassKinds.TIKI + GlassKinds.CLASSIC
@@ -26,18 +27,18 @@ const COLOURS := ["#d8892f", "#f0b84a", "#f1dfa6", "#e0e6c0", "#d24a2e", "#a3253
 	"#5a2d17"]
 
 var drinks: Array = []  # of Dictionary: id, name, glass, colour, ingredients [{amount, item}], method, garnish, notes, rating, edited
+var _shown := ""  # an admin's: the list as it was last drawn
 var deleted := {}  # id -> the `edited` of the copy that was deleted
 var dir := "user://"  # the tests use a folder of their own
 var who := ""  # whose copy this is: an account's id, or "" for one made signed out
-var mine := not OS.has_feature("web")  # this is the owner: the list can be changed
-
-var _account_time := 0  # the newest save the account is known to hold: ours must be later, or it is turned away
+var can_edit := not OS.has_feature("web")
+var shared := false  # this is the bar everybody sees, not the desktop build's own list
 
 
 # ---------------------------------------------------------------- this device's copy
 
 func load_or_seed() -> void:
-	if not mine:
+	if not can_edit:
 		drinks = _last_shown()
 		deleted = {}
 		return
@@ -47,11 +48,11 @@ func load_or_seed() -> void:
 
 
 func save() -> bool:
-	if not mine:
+	if not can_edit:
 		return false
-	if who != "":  # (as anybody sees it: what shows here until the page has said this is the owner)
+	if shared:  # (as anybody sees it: what shows here until the page has said who this is)
 		_write(dir.path_join("cocktails_bar.json"), {"drinks": drinks})
-	return _write(_path(who), {"version": 2, "drinks": drinks, "deleted": deleted})
+	return _write(_path(who), {"version": 3 if shared else 2, "drinks": drinks, "deleted": deleted})
 
 
 func find(id: String) -> Dictionary:
@@ -62,7 +63,7 @@ func find(id: String) -> Dictionary:
 
 
 func put(d: Dictionary) -> void:
-	if not mine:
+	if not can_edit:
 		return
 	d = _clean(d)
 	var old := find(d["id"])
@@ -87,7 +88,7 @@ func rate(id: String, stars: int) -> void:
 
 func remove(id: String) -> void:
 	var d := find(id)
-	if d.is_empty() or not mine:
+	if d.is_empty() or not can_edit:
 		return
 	drinks.erase(d)
 	deleted[id] = int(d["edited"])
@@ -107,11 +108,11 @@ func touched() -> bool:
 
 # ---------------------------------------------------------------- a visitor
 
-## The bar as anybody sees it: `list` is the owner's drinks, or null when they could not be fetched (then those last
-## shown here stay, or an empty counter). The owner's own files are left alone.
+## The bar as anybody sees it: `list` is its drinks, or null when they could not be fetched (then those last shown here
+## stay, or an empty counter).
 func visit(list: Variant) -> void:
-	var before := "" if mine else _text(drinks, {})
-	mine = false
+	var before := "" if can_edit else _text(drinks, {})
+	can_edit = false
 	deleted = {}
 	if list is Array:
 		drinks = []
@@ -136,60 +137,95 @@ func _last_shown() -> Array:
 	return out
 
 
-# ---------------------------------------------------------------- the owner's account
+# ---------------------------------------------------------------- an admin
 
-## What the account is sent.
-func to_save() -> Dictionary:
-	_account_time = _now(_account_time)
-	return {"version": 2, "time": _account_time, "drinks": drinks, "deleted": deleted}
+## The whole list, to send.
+func to_send() -> Dictionary:
+	return {"drinks": drinks, "deleted": deleted}
 
 
-## This is the owner, on account `id`: goes over to his copy on this device. A list made here signed out is taken along, once.
-func switch_to(id: String) -> void:
-	if id == "" or (id == who and mine):
+## This is somebody who may change the bar, on account `id`: goes over to their working copy of it on this device.
+func edit_as(id: String) -> void:
+	if id == "" or (can_edit and shared and id == who):
 		return
-	mine = true
-	var guest_path := _path("")
-	var guest := _read(guest_path)
+	can_edit = true
+	shared = true
 	who = id
-	_account_time = 0
-	_open(_path(id))
-	if not guest.is_empty() and str(guest.get("claimed_by", "")) == "":
-		var made := DrinkBook.new()
-		made._take(guest, _stamp_of(guest_path))
-		if made.touched():
-			_adopt(merge({"drinks": drinks, "deleted": deleted}, {"drinks": made.drinks, "deleted": made.deleted}))
-			if not save():
-				changed.emit()
-				return  # not written down: the signed-out list keeps its place for next time
-			guest["claimed_by"] = id  # kept, but never shown or merged again
-			_write(guest_path, guest)
-	save()
-	_write(dir.path_join("cocktails_last.json"), {"who": id})
-	changed.emit()
+	drinks = []
+	deleted = {}
+	_shown = ""
+	var data := _read(_path(id))
+	if data.get("drinks") is Array:
+		_take(data, 1)
 
 
-## Takes in what the account holds (null: nothing yet). Returns "send" when this device has something it lacks,
-## "same" when it does not, "bad" when it is not a list we know (nothing is touched, and nothing may be sent).
-func take_account(theirs: Variant) -> String:
-	if theirs == null:
-		return "send" if touched() else "same"
-	if not (theirs is Dictionary and theirs.get("drinks") is Array):
+## Takes in the bar as the site has it (null: nobody has put a drink on it). Returns "send" when this device has something
+## it lacks, "same" when it does not, "bad" when it is not a list we know (nothing is touched, and nothing may be sent).
+func take_bar(theirs: Variant) -> String:
+	if theirs != null and not (theirs is Dictionary and theirs.get("drinks") is Array):
 		return "bad"
-	var held := DrinkBook.new()
-	held._take(theirs, 1)
-	_account_time = maxi(_account_time, int(theirs.get("time", 0)))
-	var before := _text(drinks, deleted)
-	_adopt(merge({"drinks": held.drinks, "deleted": held.deleted}, {"drinks": drinks, "deleted": deleted}))
-	var now := _text(drinks, deleted)
-	if now != before:
+	var answer := "same"
+	if theirs == null:
+		if touched():
+			answer = "send"
+		else:
+			drinks = seeds()
+			deleted = {}
+	else:
+		var held := DrinkBook.new()
+		held._take(theirs.merged({"version": 3}), 1)
+		_adopt(merge({"drinks": held.drinks, "deleted": held.deleted}, to_send()))
+		if _text(drinks, deleted) != _text(held.drinks, held.deleted):
+			answer = "send"
+	if _shown != _text(drinks, deleted):
+		_shown = _text(drinks, deleted)
 		save()
 		changed.emit()
-	return "same" if now == _text(held.drinks, held.deleted) else "send"
+	return answer
 
 
-## The account's list and this device's in one: drink by drink the newest copy wins, a drink only one side has is kept,
-## and a deletion stands for the copy that was deleted and any older one. Starters nobody has touched never add to an account's list.
+## The drinks this admin had here before there was one bar, the account's copy and one made signed out in one; empty when
+## there are none of their own, or they have joined the bar already.
+func old_list() -> Dictionary:
+	var own := DrinkBook.new()
+	var data := _read(dir.path_join("cocktails_%s.json" % who.validate_filename()))
+	if data.get("drinks") is Array:
+		own._take(data, 1)
+	var guest_path := dir.path_join("cocktails.json")
+	var guest := _read(guest_path)
+	if guest.get("drinks") is Array and str(guest.get("claimed_by", "")) == "" and _joined_by() in ["", who]:
+		var made := DrinkBook.new()
+		made._take(guest, _stamp_of(guest_path))
+		if own.drinks.is_empty() and own.deleted.is_empty():
+			own = made
+		elif made.touched():
+			own._adopt(merge({"drinks": own.drinks, "deleted": own.deleted}, {"drinks": made.drinks, "deleted": made.deleted}))
+	if not own.touched():
+		return {}
+	var list := own.to_send()
+	var known := _read(_joined_path())
+	return {} if str(known.get("list", "")) == _text(list["drinks"], list["deleted"]).md5_text() else list
+
+
+## The bar has them now. The list made signed out is this admin's from here on, and nobody else's who signs in here.
+func old_list_joined(list: Dictionary) -> void:
+	_write(_joined_path(), {"list": _text(list["drinks"], list["deleted"]).md5_text()})
+	var claims := _read(dir.path_join("cocktails_joined.json"))
+	if not claims.has("signed_out"):
+		_write(dir.path_join("cocktails_joined.json"), {"signed_out": who})
+
+
+func _joined_path() -> String:
+	return dir.path_join("cocktails_joined_%s.json" % who.validate_filename())
+
+
+## Which admin's the list made signed out has become, or "".
+func _joined_by() -> String:
+	return str(_read(dir.path_join("cocktails_joined.json")).get("signed_out", ""))
+
+
+## The bar's list and this device's in one (the site does the same sums: server/tikiBar/bar.js): drink by drink the newest copy wins, a drink only one side has is kept,
+## and a deletion stands for the copy that was deleted and any older one. Starters nobody has touched never add to the bar's.
 static func merge(theirs: Dictionary, ours: Dictionary) -> Dictionary:
 	var gone: Dictionary = theirs["deleted"].duplicate()
 	for id in ours["deleted"]:
@@ -224,6 +260,7 @@ static func _worn_down(held: Dictionary, ours: Dictionary) -> bool:
 # ---------------------------------------------------------------- pieces
 
 func _done() -> void:
+	_shown = _text(drinks, deleted)
 	save()
 	changed.emit()
 	kept.emit()
@@ -270,6 +307,8 @@ func _take(data: Dictionary, stamp: int) -> void:
 
 
 func _path(id: String) -> String:
+	if shared:
+		return dir.path_join("cocktails_edit_%s.json" % id.validate_filename())
 	return dir.path_join("cocktails.json" if id == "" else "cocktails_%s.json" % id.validate_filename())
 
 
