@@ -25,16 +25,18 @@ var _half := 0.15  # its size, half
 
 
 func _ready() -> void:
-	# behind the drink it stands upright to the camera; from under the drink it runs down to below the camera, so that the
-	# counter, the stools and the floor in front of it are covered too. Every line of sight but the drink's meets it once.
-	_curtain.mesh = _sheet([Vector3(6, 4, 1), Vector3(6, 0, 1), Vector3(6, -0.25, 0)], [0.0, 0.5, 1.0])
 	var black := StandardMaterial3D.new()  # (the same kind as Looks' "veil")
 	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	black.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	black.cull_mode = BaseMaterial3D.CULL_DISABLED
 	black.render_priority = CURTAIN
 	_curtain.material_override = black
-	_shaft.mesh = _sheet([Vector3(0.07, 1.0, 0), Vector3(0.25, -0.35, 0)], [0.0, 1.0])
+	var rows := []  # (many rows: over two long triangles its picture would bend)
+	var v := []
+	for i in 13:
+		rows.append(Vector3(lerpf(0.07, 0.25, i / 12.0), lerpf(1.0, -0.35, i / 12.0), 0))
+		v.append(i / 12.0)
+	_shaft.mesh = _sheet(rows, v)
 	_shaft.material_override = OutsideScene.light("shaft", Color.BLACK)
 	(_shaft.material_override as StandardMaterial3D).render_priority = CURTAIN + 1
 	for mi: MeshInstance3D in [_curtain, _shaft]:
@@ -62,7 +64,7 @@ static func _sheet(rows: Array, v: Array) -> ArrayMesh:
 
 ## Each frame: `showing` = a drink is off the counter with its card open, standing at `foot` and `half` as wide.
 func follow(delta: float, showing: bool, cam: Camera3D, foot: Vector3, half: float) -> void:
-	amount = move_toward(amount, 1.0 if showing else 0.0, delta / (0.7 if showing else 0.5))
+	amount = move_toward(amount, 1.0 if showing else 0.0, delta / (0.5 if showing else 0.5))
 	if showing:  # (from one open drink straight to another it glides)
 		var k := 1.0 if amount < 0.1 else 1.0 - exp(-delta * 7.0)
 		_at = _at.lerp(foot, k)
@@ -77,8 +79,13 @@ func follow(delta: float, showing: bool, cam: Camera3D, foot: Vector3, half: flo
 	var eye := cam.get_camera_transform().orthonormalized()
 	var seen := eye.affine_inverse() * _at
 	var deep := -seen.z + minf(_half, 0.24)  # behind the drink, but before its neighbours on the counter
-	# the sheet's own depth runs along the sight line to the place just under the drink
-	_curtain.global_transform = Transform3D(Basis(eye.basis.x, eye.basis.y, eye.basis * Vector3(0, seen.y - DROP, -deep)), eye.origin)
+	# behind the drink it stands upright to the camera; under the drink it comes forward, and goes on down just behind the
+	# menu card (which hangs at 0.72 of the way to the drink), so the counter, the stools and the floor are covered too and
+	# the card is not. Every line of sight but the drink's and the card's meets it once.
+	var close := -seen.z * 0.8
+	var knee := seen.y - DROP
+	_curtain.mesh = _sheet([Vector3(6, 5, -deep), Vector3(6, knee, -deep), Vector3(6, knee * close / deep - 0.02, -close), Vector3(6, -5, -close)], [0.0, 0.3, 0.6, 1.0])
+	_curtain.global_transform = eye
 	(_curtain.material_override as StandardMaterial3D).albedo_color = Color(0.012, 0.008, 0.01, clampf(dim, 0.0, 1.0) * s)
 	var out := Vector3(eye.basis.z.x, 0, eye.basis.z.z).normalized()
 	_shaft.global_transform = Transform3D(Basis(Vector3.UP.cross(out) * clampf(_half / 0.13, 0.8, 1.5), Vector3.UP, out), _at - out * minf(_half, 0.2) * 0.8)

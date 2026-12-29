@@ -47,7 +47,9 @@ static func make(ids: Array, px: float) -> SymbolStrip:
 func _photograph() -> void:
 	if not is_inside_tree():
 		return
-	var sharp := minf(maxf(get_viewport().get_screen_transform().get_scale().x, 1.25), 4096.0 / (buttons.size() * _px))
+	var on := get_viewport()  # (inside the menu card's own picture that says how fine it is)
+	var fine := float((on as SubViewport).size.x) / maxf((on as SubViewport).size_2d_override.x, 1.0) if on is SubViewport else on.get_screen_transform().get_scale().x
+	var sharp := minf(maxf(fine, 1.25), 4096.0 / (buttons.size() * _px))
 	if is_equal_approx(sharp, _scale):
 		return
 	_scale = sharp
@@ -94,6 +96,10 @@ func bring(id: String) -> void:
 	if buttons.has(id):
 		_at = buttons[id].position.x + _px * 0.5 - size.x * 0.5
 	_slide(0.0)
+
+
+func sliding() -> bool:
+	return _from == Vector2.INF and absf(_flow) > 8.0
 
 
 func _length() -> float:

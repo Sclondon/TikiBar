@@ -1,6 +1,6 @@
 class_name DrinkCard
 extends Control
-## The drink's card: a cream menu card in a lashed bamboo frame. Shows a drink (name, glass, stars, ingredients
+## The face of the menu card (menu_card.gd is the card itself, its frame and where it goes): cream paper. Shows a drink (name, glass, stars, ingredients
 ## with amounts, method, garnish, notes) or edits one. Symbols mark the sections instead of headings.
 
 signal closed
@@ -8,8 +8,9 @@ signal saved(drink: Dictionary)
 signal deleted(id: String)
 signal tried(drink: Dictionary)  # a choice made while editing, not saved: show it; after a cancel, the drink as it was
 signal rated(id: String, stars: int)
+signal changed_look  # it shows something else: its picture has to be drawn again
 
-const POLE := 22.0  # bamboo frame thickness
+const POLE := 22.0  # what the bamboo frame covers of its edge
 const PAD := 34.0
 const PICTURE := 56.0  # an ingredient's picture stands where other sections have their mark, so its words lose no room
 
@@ -63,72 +64,55 @@ func _layout() -> void:
 	_scroll.size = Vector2(inner.size.x, inner.size.y - foot_h - 10)
 	_footer.position = Vector2(inner.position.x, inner.end.y - foot_h + 8)
 	_footer.size = Vector2(inner.size.x, foot_h)
-	_close.position = Vector2(size.x - 76 - 4, -14)
+	_close.position = Vector2(size.x - POLE - 76 - 2, POLE + 2)
 	_close.size = Vector2(76, 76)
 	queue_redraw()
 
 
 func _draw() -> void:
-	var r := Rect2(Vector2.ZERO, size)
-	# shadow and paper
-	var sh := StyleBoxFlat.new()
-	sh.bg_color = Color(0, 0, 0, 0.45)
-	sh.set_corner_radius_all(26)
-	sh.shadow_color = Color(0, 0, 0, 0.35)
-	sh.shadow_size = 24
-	draw_style_box(sh, r.grow(-4).grow_side(SIDE_BOTTOM, 6))
-	var paper := StyleBoxFlat.new()
-	paper.bg_color = TikiStyle.PAPER
-	paper.set_corner_radius_all(14)
-	draw_style_box(paper, r.grow(-POLE * 0.5))
+	draw_rect(Rect2(Vector2.ZERO, size), TikiStyle.PAPER)
 	# faint fibres in the paper
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	for i in 60:
 		var p := Vector2(rng.randf_range(POLE, size.x - POLE), rng.randf_range(POLE, size.y - POLE))
 		draw_line(p, p + Vector2(rng.randf_range(8, 30), rng.randf_range(-2, 2)), Color(TikiStyle.BAMBOO_DARK, 0.08), 1.0)
-	# four bamboo poles, the side ones over the top and bottom ones, lashed at the corners
-	_pole(Vector2(-6, POLE * 0.5), Vector2(size.x + 6, POLE * 0.5), 3)
-	_pole(Vector2(-6, size.y - POLE * 0.5), Vector2(size.x + 6, size.y - POLE * 0.5), 7)
-	_pole(Vector2(POLE * 0.5, -6), Vector2(POLE * 0.5, size.y + 6), 5)
-	_pole(Vector2(size.x - POLE * 0.5, -6), Vector2(size.x - POLE * 0.5, size.y + 6), 9)
-	for corner in [Vector2(POLE * 0.5, POLE * 0.5), Vector2(size.x - POLE * 0.5, POLE * 0.5),
-			Vector2(POLE * 0.5, size.y - POLE * 0.5), Vector2(size.x - POLE * 0.5, size.y - POLE * 0.5)]:
-		_lash(corner)
+	# the light that falls on the drink reaches the top of the card, and the frame's poles throw their shadow on it
+	var dusk := Color(0.30, 0.16, 0.05)
+	_shade(Rect2(0, size.y * 0.35, size.x, size.y * 0.65), Color(dusk, 0.0), Color(dusk, 0.17), true)
+	_shade(Rect2(0, POLE, size.x, 26), Color(dusk, 0.42), Color(dusk, 0.0), true)
+	_shade(Rect2(POLE, 0, 16, size.y), Color(dusk, 0.30), Color(dusk, 0.0), false)
+	_shade(Rect2(size.x - POLE - 16, 0, 16, size.y), Color(dusk, 0.0), Color(dusk, 0.30), false)
 
 
-func _pole(a: Vector2, b: Vector2, seed_n: int) -> void:
-	var d := (b - a).normalized()
-	var n := Vector2(-d.y, d.x)
-	var half := POLE * 0.5
-	var poly := PackedVector2Array([a + n * half, b + n * half, b - n * half, a - n * half])
-	draw_colored_polygon(poly, TikiStyle.BAMBOO)
-	draw_line(a + n * half * 0.55, b + n * half * 0.55, Color(1, 1, 1, 0.25), 3.0)
-	draw_line(a - n * half * 0.7, b - n * half * 0.7, Color(TikiStyle.BAMBOO_DARK, 0.6), 4.0)
-	draw_polyline(PackedVector2Array([a + n * half, b + n * half]), Color(TikiStyle.BAMBOO_DARK, 0.8), 1.5)
-	draw_polyline(PackedVector2Array([a - n * half, b - n * half]), Color(TikiStyle.BAMBOO_DARK, 0.9), 1.5)
-	# end caps (cut ends) and nodes
-	for e in [a, b]:
-		draw_circle(e, half, TikiStyle.BAMBOO.darkened(0.12))
-		draw_arc(e, half * 0.6, 0, TAU, 16, TikiStyle.BAMBOO_DARK, 2.0)
-	var L := (b - a).length()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_n
-	var t := rng.randf_range(70, 120)
-	while t < L - 40:
-		var p := a + d * t
-		draw_line(p + n * half, p - n * half, TikiStyle.BAMBOO_DARK, 3.0)
-		draw_line(p + d * 3 + n * half, p + d * 3 - n * half, Color(1, 1, 1, 0.25), 1.5)
-		t += rng.randf_range(110, 170)
+## A stretch of shade running from one colour to another, downward or to the right.
+func _shade(r: Rect2, a: Color, b: Color, down: bool) -> void:
+	draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
+		PackedColorArray([a, a if down else b, b, b if down else a]))
 
 
-func _lash(c: Vector2) -> void:
-	var rope := Color("6e5432")
-	var k := POLE * 0.62
-	for i in 3:
-		var o := (i - 1) * 5.0
-		draw_line(c + Vector2(-k, -k + o), c + Vector2(k, k + o), rope, 3.5, true)
-		draw_line(c + Vector2(k, -k + o), c + Vector2(-k, k + o), rope.lightened(0.2), 3.5, true)
+## Something on it is sliding by itself after a flick.
+func moving() -> bool:
+	if not editing:
+		return false
+	for strip: SymbolStrip in _glass_strips + _dress_strips.values():
+		if is_instance_valid(strip) and strip.sliding():
+			return true
+	return false
+
+
+func scrolled() -> int:
+	return _scroll.scroll_vertical
+
+
+## With a phone's keyboard up only the card's upper part is seen: the field being typed in goes to the top of it.
+func keep_in_view(field: Control) -> void:
+	if not editing or not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) or not _scroll.is_ancestor_of(field):
+		return
+	await get_tree().process_frame
+	if is_instance_valid(field) and field.is_inside_tree():
+		_scroll.scroll_vertical += int(field.global_position.y - _scroll.global_position.y - 8.0)
+		changed_look.emit()
 
 
 # ---------------------------------------------------------------- showing
@@ -139,7 +123,7 @@ func show_drink(d: Dictionary) -> void:
 	_clear()
 	var title := TikiStyle.label(drink["name"] if drink["name"] != "" else "?", 50, TikiStyle.CORAL_DARK, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.add_child(title)
+	_body.add_child(_beside_close(title))
 	var top := HBoxContainer.new()
 	top.alignment = BoxContainer.ALIGNMENT_CENTER
 	top.add_theme_constant_override("separation", 22)
@@ -177,6 +161,16 @@ func show_drink(d: Dictionary) -> void:
 	trash.pressed.connect(_ask_delete)
 	_footer.add_child(trash)
 	_scroll.scroll_vertical = 0
+	changed_look.emit()
+
+
+## The first line leaves the corner to the closing button, and stays in the middle.
+func _beside_close(line: Control) -> MarginContainer:
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", 48)
+	m.add_theme_constant_override("margin_right", 48)
+	m.add_child(line)
+	return m
 
 
 func _ask_delete() -> void:
@@ -209,7 +203,7 @@ func edit_drink(d: Dictionary, is_new: bool) -> void:
 	_name_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	TikiStyle.style_field(_name_edit, 40, true)
 	_name_edit.text_changed.connect(func(_t): _update_save())
-	_body.add_child(_name_edit)
+	_body.add_child(_beside_close(_name_edit))
 	# glass
 	var glasses := VBoxContainer.new()
 	glasses.add_theme_constant_override("separation", 8)
@@ -278,6 +272,11 @@ func edit_drink(d: Dictionary, is_new: bool) -> void:
 	_pick_glass(drink["glass"])
 	_show_dress()
 	_bring_chosen.call_deferred()
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):  # so that the last field can go to the top too
+		var tail := Control.new()
+		tail.custom_minimum_size.y = size.y * 0.6
+		_body.add_child(tail)
+	changed_look.emit()
 	_update_save()
 	_scroll.scroll_vertical = 0
 	if is_new:
@@ -477,6 +476,8 @@ func _clear() -> void:
 	for c in _footer.get_children():
 		c.queue_free()
 	_stars.clear()
+	_glass_strips.clear()
+	_dress_strips.clear()
 
 
 func _section(icon_name: String, content: Control) -> HBoxContainer:

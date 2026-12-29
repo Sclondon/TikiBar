@@ -56,6 +56,12 @@ func _ready() -> void:
 		"How fast the open drink turns by itself, in degrees a second. 0 = it stands still, 360 = once round every second, "
 		+ "below 0 = the other way round. Default 22 (once round in about 16 seconds).",
 		func(x): main.turn_speed = x)
+	_slider(v, "Drink: lean", -45.0, 90.0, main.lean, 1.0,
+		"How far the open drink's rim tips toward you, in degrees, so that you see what is in it. 0 = upright, 90 = lying down with its "
+		+ "open top to you, below 0 = away from you. Tall glasses take up to 1.4 times this, wide shallow ones a little less. Default 22.",
+		func(x):
+			main.lean = x
+			main.reframe())
 	_slider(v, "Drink: pause", 0.0, 30.0, main.turn_pause, 0.1,
 		"How long the open drink stays as you left it after you let go of it, in seconds, before it starts turning again. "
 		+ "0 = at once, 30 = half a minute. Default 2.",

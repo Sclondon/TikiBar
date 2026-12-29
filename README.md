@@ -53,6 +53,7 @@ The words it knows are in `scripts/drink_dress.gd` (`_read_ice`, `_read_bits`), 
 | `shaders/` | The hologram look, and everything solid outside the portholes |
 | `scripts/orbit_cam.gd` | Goes round the bar, pinch / wheel, glides to a drink, overview that fits the screen's shape |
 | `scripts/ui/` | `hud.gd` (screen layout), `drink_card.gd` (card: view and edit), `tiki_button.gd`, `tiki_icon.gd` (drawn symbols), `tiki_style.gd` (colours, fonts) |
+| `scripts/drink_light.gd`, `scripts/menu_card.gd` | An open drink's light in the dimmed room; the recipe's card, how it moves and how touches reach it |
 | `scripts/dev_panel.gd` | Testing knobs |
 | `scripts/ingredient_match.gd`, `ui/ingredient_icon.gd` | The small picture beside each ingredient: finds it from the user's own words (a word list, never changes them) in `textures/ingredients.png`; `ingredient_cells.gd` is written by the render script |
 | `models/` | From Blender, each with a `tools/<name>.blend`: `tiki_room` (shell, counter, back bar), `canopy` (thatch), `barware` (the working side and tools), `decor` (seating, palms, stools, lanterns, floats, mats), `bottles`, `garnish_bar` (fruit, syrups and juices on the working side); `totem_a..d`, `jukebox_carved`; `outside_sea`, `outside_reef`, `windows` (glass and daylight), `fish_a/b`, `holo_*`. Retired: `bar`, `round_bar`, `totem`, `palm`, `jukebox`, `blockout` |
@@ -84,6 +85,7 @@ G="/c/Program Files (x86)/Steam/steamapps/common/Godot Engine/godot.windows.opt.
 "$B" -b --factory-startup --python tools/build_mugs.py -- make tiki_mug <full path for a picture>   # one sculpted vessel (tools/mug_designs.py), about 1 min; all ten, then:
 "$B" -b --factory-startup --python tools/build_mugs.py -- join    # models/tiki_mugs.glb, its two pictures, tools/mug_places.json
 "$B" -b --factory-startup --python tools/build_classics.py        # the classics, every liquid, scripts/glass_kinds.gd (run after join)
+"$B" -b --factory-startup --python tools/build_menu_card.py      # the recipe card's board, poles and lashings
 "$B" -b --factory-startup --python tools/build_dressing.py        # ice, umbrellas, straws..., light garnishes, scripts/dress_shapes.gd
 "$B" -b tools/tiki_room.blend --python tools/inside_out.py          # every closed piece faces outward?
 "$B" -b tools/tiki_room.blend --python tools/look.py -- <out dir> 0,0,2.2 8.5 wall,ceiling,porthole,rail   # four sides and top
@@ -110,6 +112,8 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
 - `tests/views.gd`: the room from round the bar, above, behind the counter and at a booth, with costs (scratch list).
 - `tests/moods.gd`: stills and costs of every mood (scratch list). `tests/mood_cycle.gd`: round all the moods five times, one
   of them hurried, with the music on: nothing the game holds may grow.
+- `tests/opening.gd`: opens and closes drinks from all round the ring and measures at every frame that card and drink never overlap (also `--slow`);
+  every glass at rest; stills of the steps. `tests/menu.gd`: everything on the card by touch. Run both at 390x844, 844x390 and 1600x900.
 - `tests/focus.gd`: an open drink in every mood, its light and its turning, and that closing puts the light back (scratch list).
 - `tests/taps.gd`: taps in a real window (every drink of a full counter, odd finger numbers, mouse, wobble, drags, pinch).
   Run it at 390x844, 844x390 and 1600x900 after any change to the input or picking code.

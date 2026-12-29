@@ -9,6 +9,7 @@ signal sound_pressed
 
 var main: Node
 var root: Control
+var menu: MenuCard  # the card in the bar; `card` is what is on it
 var card: DrinkCard
 var add_button: TikiButton
 var mood_button: TikiButton  # shows the mood that is on
@@ -16,7 +17,6 @@ var sound_button: TikiButton
 var hint: TikiIcon
 var dev: DevPanel
 
-var _card_open := false
 var _corner_taps: Array = []
 var _hint_t := 0.0
 
@@ -41,9 +41,7 @@ func _ready() -> void:
 	hint.colour = Color(TikiStyle.CREAM, 0.8)
 	hint.size = Vector2(120, 120)
 	root.add_child(hint)
-	card = DrinkCard.new()
-	card.visible = false
-	root.add_child(card)
+	card = menu.card
 	root.resized.connect(_layout)
 	_layout()
 	if _dev_wanted():
@@ -89,9 +87,7 @@ func _card_rect() -> Rect2:
 
 func _layout() -> void:
 	var s := root.size
-	var r := _card_rect()
-	card.position = r.position
-	card.size = r.size
+	menu.rest = _card_rect()
 	if is_portrait():
 		add_button.position = Vector2((s.x - 128) * 0.5, s.y - 128 - 36)
 		mood_button.size = Vector2(104, 104)
@@ -111,9 +107,10 @@ func _layout() -> void:
 
 ## The mood and sound buttons stay beside an open card on a wide screen; on a phone held upright the card is over them.
 func _show_buttons() -> void:
-	var clear := not card.visible or not is_portrait()
+	var clear := not menu.up() or not is_portrait()
 	mood_button.visible = clear
 	sound_button.visible = clear
+	add_button.visible = not menu.up()
 
 
 func show_mood(icon: String, sound_on: bool) -> void:
@@ -128,45 +125,22 @@ func refresh_add(can_add: bool) -> void:
 
 
 func show_card(d: Dictionary) -> void:
-	card.show_drink(d)
-	_open_card()
+	hide_hint()
+	if menu.open and card.drink.get("id") == d["id"]:  # rated, or saved: it only changes
+		card.show_drink(d)
+	else:
+		menu.bring(card.show_drink.bind(d))
+	_show_buttons()
 
 
 func edit_new(d: Dictionary) -> void:
-	card.edit_drink(d, true)
-	_open_card()
-
-
-func _open_card() -> void:
 	hide_hint()
-	add_button.visible = false
-	if _card_open:
-		return
-	_card_open = true
-	_layout()
-	card.visible = true
+	menu.bring(card.edit_drink.bind(d, true))
 	_show_buttons()
-	var r := _card_rect()
-	var from := r.position + (Vector2(0, r.size.y + 40) if is_portrait() else Vector2(r.size.x + 40, 0))
-	card.position = from
-	var tw := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(card, "position", r.position, 0.35)
 
 
 func hide_card() -> void:
-	if not _card_open:
-		return
-	_card_open = false
-	card.get_viewport().gui_release_focus()
-	var r := _card_rect()
-	var to := r.position + (Vector2(0, r.size.y + 60) if is_portrait() else Vector2(r.size.x + 60, 0))
-	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tw.tween_property(card, "position", to, 0.22)
-	tw.tween_callback(func():
-		if not _card_open:
-			card.visible = false
-			_show_buttons()
-			add_button.visible = true)
+	menu.send_away()
 
 
 func hide_hint() -> void:
@@ -177,6 +151,8 @@ func hide_hint() -> void:
 
 
 func _process(delta: float) -> void:
+	if add_button.visible == menu.up():  # the card has just gone, or come
+		_show_buttons()
 	_hint_t += delta
 	if hint.visible:
 		hint.position.x = (root.size.x - 120) * 0.5 + sin(_hint_t * 2.4) * 26.0

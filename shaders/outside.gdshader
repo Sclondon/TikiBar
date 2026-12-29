@@ -21,6 +21,10 @@ uniform vec3 foam : source_color = vec3(0.0);
 uniform vec3 flash : source_color = vec3(0.0);
 uniform vec2 flash_way = vec2(0.0, -1.0);
 
+// the menu card's face (menu_card.gd) wears this shader too, so that it needs no program of its own: over 0 = the camera's
+// exposure, and the picture comes out on screen in just the colours it was drawn in
+uniform float as_drawn = 0.0;
+
 varying float crest;
 varying vec2 way;
 
@@ -45,5 +49,13 @@ void fragment() {
 	}
 	c = mix(haze, c, COLOR.a);
 	float f = max(dot(way, flash_way), 0.0);
-	ALBEDO = c + flash * f * f * f * f * (0.35 + a.b * 2.0);
+	c += flash * f * f * f * f * (0.35 + a.b * 2.0);
+	if (as_drawn > 0.0) {  // undoes the filmic tone curve (white at 1), which would make small print pale
+		vec3 k = clamp(c, 0.0, 0.995) * 0.5784 + 0.03333;
+		vec3 qa = 0.88 * (1.0 - k);
+		vec3 qb = 0.06 - 0.6 * k;
+		vec3 qc = 0.002 - 0.06 * k;
+		c = (sqrt(max(qb * qb - 4.0 * qa * qc, 0.0)) - qb) / (2.0 * qa) / as_drawn;
+	}
+	ALBEDO = c;
 }

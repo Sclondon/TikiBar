@@ -146,8 +146,32 @@ it should slowly rotate if you are not interatcing with it". The numbers and the
   the sheet covers them. Only a light that reaches the shown drink itself steps back by it: `energy * (1.0 - 0.7 * main.light.on)`.
 - The warm light from above is the old round lamp moved overhead, never a SpotLight3D: the room has none, and the first would
   have the browser compile every material again. Glass, ice and liquid are told of it by `on_drink`. A soft shaft behind.
+- "While rotating the drinks should tilt slightly down so you can see in the glass" (the user, 2026-12-29): the rim leans 22 degrees toward
+  the camera (0.85 to 1.4 times that, by how tall the glass is), and it spins about its own upright, so it never wobbles.
 - It turns 22 degrees a second, stops under a finger on the drink, starts again 2 s after the last is lifted; also while the card is
   read, scrolled or edited. All of these are in the dev panel. `tests/focus.gd` checks and photographs it.
+
+## The menu card (2026-12-29, branch `drink-spotlight`, not live)
+
+The user's words: "The recipe pops up too fast, or the camera moves to slow (the drink shouldnt be hidden in the transition) the
+recipe ui should be a 3d diagetic menu card that slides up not just an image". The way it is done is ours.
+
+- **The card** (`scripts/menu_card.gd`, a kit from `tools/build_menu_card.py`): a koa board, four bamboo poles and rope lashings, lit by the
+  bar's lamps and the drink's light. Poles and board are stretched to whatever size `Hud._card_rect` asks for. It leans back 4 degrees.
+- **The opening** is one move of about 0.8 s: camera 0.45 to 0.65 s (longer from the far side; `OrbitCam._set_off`), drink and dimming beside it,
+  and the card starts only when the camera is 70% there **and its own place is clear of the drink on screen**. While anything moves it is also
+  pushed down out of the drink's way, measured from the drink's own model. So no two timers can get out of step: `tests/opening.gd`
+  measures the real models at every frame, also at 12 frames a second. Another drink tapped meanwhile: the card goes down and comes back changed.
+- **Decision: a GUI in 3D** (method Claude's pick). Godot's usual pattern (its "GUI in 3D" demo): the Control tree in a SubViewport, its
+  picture on a mesh, touches turned into places on the mesh and pushed in. Ours differs in four ways. No Area3D: a ray against the card's
+  plane is enough. The picture is drawn at the size it has on screen (sharp at 3x) and **only when something on it changes**, so a resting card is
+  about 90 draws in all, not 240. Its face wears `outside.gdshader` with `as_drawn` (undoes the filmic tone curve, or small print goes
+  pale), so it needs no program of its own: 126 at first load and 127 after the first opening, as before. And the keyboard:
+- **Phone keyboard**: Godot gives a browser keyboard's words to the window's own focus, and allows one focus a window, so a field in a
+  SubViewport never hears them. `_listen_to_page` reads them from the page's hidden text boxes too. Never give a window control the focus to
+  relay them: it takes the focus from the field and hangs. With a keyboard up, the field typed in is scrolled to the card's top.
+- Alternatives turned down: the flat panel swapped in when the card is at rest (it jumps, and is an image again); a Label3D card (no fields).
+- Buttons and rows on the card are still drawn as shapes, but only while it is redrawn. `tests/menu.gd` works all of it by touch.
 
 ## The round bar (built 2026-12-26, live 2026-12-27, layout stage)
 
@@ -167,8 +191,8 @@ Claude's picks for it (sizes, totems and drink rows are replaced by the finished
 - The room is 15 m across so the camera never meets the wall. **Keep r 2.2 to 6.1 clear up to 4.4 m high**: the
   camera goes there. Tall things go at the wall (r 6.2+), at the tower, or overhead.
 - The camera always looks inward at a point on the drinks' ring (`orbit_cam.gd`); yaw has no ends.
-- With a card open, the chosen drink floats out over the counter's edge above (phone) or beside (wide) the card, the
-  lamps drop back, and a drag turns it instead of the bar. It is the bar's own model, not a second view in the card:
+- With a card open, the chosen drink floats out over the counter's edge above (phone) or beside (wide) the card, and a
+  drag turns it instead of the bar. It is the bar's own model, not a second view in the card:
   no extra viewport to draw.
 - 32 bottle kinds (28 at first); 84 bottles on three shelves, opaque and painted
   (liquid, clear glass above it, label, cap in one picture), not see-through: 72 clear bottles would not sort and
@@ -205,7 +229,7 @@ How it is put together:
 
 ## UI concept (made before building, as the user asks for game UI)
 
-A cream menu card in a lashed bamboo frame (drawn in code, `drink_card.gd`), round carved-coaster buttons (koa disc,
+A cream menu card in a lashed bamboo frame (modelled: The menu card; its face is `drink_card.gd`), round carved-coaster buttons (koa disc,
 bamboo-gold rim, cream symbol; `tiki_button.gd`), one hibiscus-coral button for add and for confirming. Symbols
 instead of words everywhere: section marks are a jigger (ingredients), a shaker (method), a lime wheel (garnish) and
 a note (notes); buttons are pencil, bin, tick, cross, plus; glasses, ice and garnishes are picked by symbols traced from

@@ -53,20 +53,13 @@ func _middle(id: String) -> Vector2:
 
 func _reset() -> void:
 	main.deselect()
-	main.hud.card.visible = false
-	main.hud._card_open = false
-	await create_timer(0.05).timeout
+	main.menu.jump(false)
 	main.cam.yaw = 0.0
-	main.cam.pitch = main.cam._goal_pitch
-	main.cam.ring = main.cam._goal_ring
-	main.cam.height = main.cam._goal_height
-	main.cam.dist = main.cam._goal_dist
-	main.cam.h_offset = 0.0
-	main.cam.v_offset = 0.0
-	main.cam._vel = Vector2.ZERO
-	main.cam._apply()
+	main.cam.arrive()
 	for n in main._drink_nodes.values():
 		n.position = n.get_meta("slot")
+		n.set_meta("lift", 0.0)
+	await create_timer(0.05).timeout
 
 
 func _run() -> void:
@@ -153,7 +146,7 @@ func _run() -> void:
 	_touch(_middle(id), 11, true)
 	_move(plus, 11)
 	_touch(plus, 11, false)
-	_check("a drag let go over the + leaves no finger behind", main.cam.fingers() == 0 and not main.hud._card_open)
+	_check("a drag let go over the + leaves no finger behind", main.cam.fingers() == 0 and not main.menu.open)
 	await _reset()
 	_touch(_middle(id), 21, true)
 	_touch(_middle(id) + Vector2(80, 0), 22, true)
@@ -205,13 +198,15 @@ func _run() -> void:
 func _strips(id: String) -> void:
 	var card: DrinkCard = main.hud.card
 	card.edit_drink(main.book.find(id), false)
-	await create_timer(0.6).timeout
+	main.menu.jump(true)
+	main.cam.arrive()
+	await create_timer(0.8).timeout
 	var strip: SymbolStrip = card._glass_strips[1]
 	var row: Rect2 = strip.get_global_rect()
 	var px: float = main._screen_px()
 	_check("a symbol is finger-sized: %.0f page px" % (strip._px * px), strip._px * px >= 40.0 or not main.hud.is_portrait())
 	var was: String = card.drink["glass"]
-	var on := row.get_center()
+	var on: Vector2 = main.menu.on_screen_at(row.get_center())
 	var at: float = strip._at
 	var scrolled: int = card._scroll.scroll_vertical
 	_touch(on, -88123, true)
@@ -237,7 +232,7 @@ func _strips(id: String) -> void:
 	strip.bring("snifter")
 	await process_frame
 	var b: TikiButton = strip.buttons["snifter"]
-	var spot := b.get_global_rect().get_center()
+	var spot: Vector2 = main.menu.on_screen_at(b.get_global_rect().get_center())
 	_touch(spot, 991, true)
 	_move(spot + Vector2(4, 3), 991)
 	await process_frame

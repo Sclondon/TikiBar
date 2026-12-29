@@ -41,6 +41,10 @@ var _pinch_from := 0.0
 var _vel := Vector2.ZERO  # drag fling, radians a second
 var _overview := true
 var _settling := false  # pitch still easing to its goal
+var _move := 1.0  # how far a timed move (to a drink, or back) has come, 0..1
+var _takes := 0.5  # seconds that move takes
+var _wait := 0.0
+var _from := {}
 
 
 func _ready() -> void:
@@ -86,6 +90,12 @@ func overview() -> void:
 	_goal_pitch = -0.08
 	_goal_dist = fit_distance()
 	_goal_offset = Vector2.ZERO
+	if _from_drink:
+		_set_off(0.55, 0.1)
+	_from_drink = false
+
+
+var _from_drink := false
 
 
 ## Glide round to `spot`; `screen_shift` moves where it sits on screen (fractions of the view: +x right, +y up).
@@ -101,19 +111,64 @@ func look_at_spot(spot: Vector3, close: float, screen_shift: Vector2) -> void:
 	_goal_dist = close
 	var t := _half_tan() * close
 	_goal_offset = Vector2(-screen_shift.x * 2.0 * t.x, -screen_shift.y * 2.0 * t.y)
+	_from_drink = true
+	_set_off(0.45 + 0.2 * absf(_goal_yaw - yaw) / PI, 0.0)  # a little longer from the far side of the bar
+
+
+## Starts a move from wherever the camera is now, even in the middle of another.
+func _set_off(seconds: float, wait: float) -> void:
+	_from = {"yaw": yaw, "pitch": pitch, "ring": ring, "height": height, "dist": dist, "offset": Vector2(h_offset, v_offset)}
+	_move = 0.0
+	_takes = seconds
+	_wait = wait
+
+
+## How far the move to a drink has come, 0..1 (1 = there).
+func arrived() -> float:
+	return _move
+
+
+## There at once.
+func arrive() -> void:
+	_move = 1.0
+	_vel = Vector2.ZERO
+	if _gliding:
+		yaw = _goal_yaw
+	pitch = _goal_pitch
+	ring = _goal_ring
+	height = _goal_height
+	dist = _goal_dist
+	h_offset = _goal_offset.x
+	v_offset = _goal_offset.y
+	_apply()
 
 
 func _process(delta: float) -> void:
-	var k := 1.0 - exp(-delta * 5.0)
-	ring = lerpf(ring, _goal_ring, k)
-	height = lerpf(height, _goal_height, k)
-	dist = lerpf(dist, _goal_dist, k)
-	h_offset = lerpf(h_offset, _goal_offset.x, k)
-	v_offset = lerpf(v_offset, _goal_offset.y, k)
-	if _gliding:
-		yaw = lerpf(yaw, _goal_yaw, k)
-	if _settling:
-		pitch = lerpf(pitch, _goal_pitch, k)
+	if _move < 1.0:
+		_wait -= delta
+		if _wait <= 0.0:
+			_move = minf(_move + minf(delta, 0.05) / _takes, 1.0)
+		var s := _move * _move * (3.0 - 2.0 * _move)
+		ring = lerpf(_from["ring"], _goal_ring, s)
+		height = lerpf(_from["height"], _goal_height, s)
+		dist = lerpf(_from["dist"], _goal_dist, s)
+		h_offset = lerpf(_from["offset"].x, _goal_offset.x, s)
+		v_offset = lerpf(_from["offset"].y, _goal_offset.y, s)
+		if _gliding:
+			yaw = lerpf(_from["yaw"], _goal_yaw, s)
+		if _settling:
+			pitch = lerpf(_from["pitch"], _goal_pitch, s)
+	else:
+		var k := 1.0 - exp(-delta * 5.0)
+		ring = lerpf(ring, _goal_ring, k)
+		height = lerpf(height, _goal_height, k)
+		dist = lerpf(dist, _goal_dist, k)
+		h_offset = lerpf(h_offset, _goal_offset.x, k)
+		v_offset = lerpf(v_offset, _goal_offset.y, k)
+		if _gliding:
+			yaw = lerpf(yaw, _goal_yaw, k)
+		if _settling:
+			pitch = lerpf(pitch, _goal_pitch, k)
 	if _touches.is_empty() and _vel.length() > 0.001:
 		yaw += _vel.x * delta
 		pitch = clampf(pitch + _vel.y * delta, pitch_min, pitch_max)
