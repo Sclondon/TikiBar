@@ -17,6 +17,9 @@ var moods := Moods.new()
 var glass_scale := 1.3  # on top of the models' own (about 1.5x life size)
 var lamp_energy := 1.15
 var env: Environment
+var turn_speed := 22.0  # degrees a second the drink over its card turns by itself
+var turn_pause := 2.0  # seconds it waits after the last finger is lifted
+var light := DrinkLight.new()
 
 var room: BarRoom
 
@@ -24,8 +27,9 @@ var _shelf := DrinkShelf.new()  # every drink standing on the counter
 var _slots: Array[Vector3] = []
 var _drink_nodes := {}  # id -> Node3D: where it is; it holds a model of its own only while it is off the counter
 var _selected := ""
-var _spot: OmniLight3D
 var _turn := Vector2.ZERO  # how far the chosen drink has been turned by hand: round, and tipped
+var _spin := 0.0  # how much of its own turning it is doing: 0 held still, 1 full speed
+var _still := 0.0  # seconds since it was last touched
 var _focus := 0.0  # 0 = the bar, 1 = one drink being shown (the lamps drop back)
 var _press_ok := false  # this press can still be a tap
 var _press_index := 0
@@ -92,11 +96,7 @@ func _build_world() -> void:
 	room = BarRoom.new()
 	add_child(room)
 	_slots = room.drink_places
-	_spot = OmniLight3D.new()
-	_spot.light_color = Color("ffd29a")
-	_spot.light_energy = 0.0
-	_spot.omni_range = 1.2
-	add_child(_spot)
+	add_child(light)
 	add_child(_shelf)
 
 
@@ -114,6 +114,7 @@ func _refresh_drinks() -> void:
 		standing[d["id"]] = [node.transform, d]
 		if d["id"] == _selected:  # rated or edited while it is being shown: stay out where it is
 			node.position = _show_spot(_slots[i])
+			node.quaternion = _turned(node)
 			_take_off(d["id"])
 	_shelf.set_out(standing)
 	if hud:
@@ -191,15 +192,15 @@ func _process(delta: float) -> void:
 	for i in room.lamps.size():  # a slow, gentle flicker, each lamp its own
 		var f := 1.0 + 0.05 * sin(_t * 2.3 + i * 1.7) + 0.03 * sin(_t * 7.1 + i * 3.1)
 		room.lamps[i].light_energy = lamp_energy * f * float(room.lamps[i].get_meta("share")) * (1.0 - 0.7 * _focus)
+	_turn_by_itself(delta)
 	var k := 1.0 - exp(-delta * 8.0)
 	for id in _drink_nodes:
 		var n: Node3D = _drink_nodes[id]
 		var slot: Vector3 = n.get_meta("slot")
 		var yaw: float = n.get_meta("yaw")
 		if id == _selected:
-			var tip := Quaternion(cam.global_basis.x.normalized(), _turn.y)
 			n.position = n.position.lerp(_show_spot(slot), k)
-			n.quaternion = n.quaternion.slerp(tip * Quaternion(Vector3.UP, yaw + _turn.x), 1.0 - exp(-delta * 20.0))
+			n.quaternion = n.quaternion.slerp(_turned(n), 1.0 - exp(-delta * 20.0))
 		elif n.get_child_count() > 0:  # on its way back
 			n.position = n.position.lerp(slot, k)
 			n.quaternion = n.quaternion.slerp(Quaternion(Vector3.UP, yaw), k)
@@ -207,13 +208,35 @@ func _process(delta: float) -> void:
 				n.position = slot
 				n.quaternion = Quaternion(Vector3.UP, yaw)
 				_put_back(id)
-	_light_drinks()
 	if _selected != "" and _drink_nodes.has(_selected):
-		var out := Vector3(sin(cam.yaw), 0, cos(cam.yaw))
-		_spot.position = _drink_nodes[_selected].position + Vector3(0, 0.5, 0) + out * 0.45 + cam.global_basis.x * 0.25
-		_spot.light_energy = lerp(_spot.light_energy, 0.9, 1.0 - exp(-delta * 6.0))
+		var chosen: Node3D = _drink_nodes[_selected]
+		var box: AABB = chosen.get_meta("box")
+		light.follow(delta, true, cam, _show_spot(chosen.get_meta("slot")), maxf(box.size.x, box.size.z) * 0.5 * glass_scale)
 	else:
-		_spot.light_energy = lerp(_spot.light_energy, 0.0, 1.0 - exp(-delta * 6.0))
+		light.follow(delta, false, cam, Vector3.ZERO, 0.0)
+	_light_drinks()
+
+
+## The drink over its card turns slowly. A finger on it stops it at once; it starts again, gently, a while after the last
+## one is lifted, from wherever it was left. (Touches on the card are not touches on the drink.)
+func _turn_by_itself(delta: float) -> void:
+	if _selected == "":
+		_spin = 0.0
+		_still = turn_pause  # the next one opened starts at once
+		return
+	if cam.fingers() > 0:
+		_spin = 0.0
+		_still = 0.0
+		return
+	_still += delta
+	if _still >= turn_pause:
+		_spin = move_toward(_spin, 1.0, delta / 1.5)
+	_turn.x = wrapf(_turn.x + deg_to_rad(turn_speed) * smoothstep(0.0, 1.0, _spin) * delta, -PI, PI)
+
+
+## Which way the drink over its card faces: turned about its own upright, then tipped toward the camera.
+func _turned(n: Node3D) -> Quaternion:
+	return Quaternion(cam.global_basis.x.normalized(), _turn.y) * Quaternion(Vector3.UP, float(n.get_meta("yaw")) + _turn.x)
 
 
 ## The drink shaders add up no lamps, so they are told what the lamps are doing.
@@ -221,7 +244,7 @@ func _light_drinks() -> void:
 	var l := room.lamps[1]
 	var tint := Color(l.light_color.r, l.light_color.g / 0.75, l.light_color.b / 0.54)  # 1 = the usual warm lamps
 	var bright := l.light_energy / (1.15 * float(l.get_meta("share")))
-	DrinkModels.light(tint * (0.25 + 0.75 * bright), tint * maxf(0.9, minf(bright, 1.1)))
+	DrinkModels.light(tint * (0.25 + 0.75 * bright), light.on_drink(tint * maxf(0.9, minf(bright, 1.1))))
 
 
 ## Where the chosen drink floats while its card is open: out over the counter's edge, clear of its neighbours.

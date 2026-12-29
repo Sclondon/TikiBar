@@ -110,6 +110,7 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
 - `tests/views.gd`: the room from round the bar, above, behind the counter and at a booth, with costs (scratch list).
 - `tests/moods.gd`: stills and costs of every mood (scratch list). `tests/mood_cycle.gd`: round all the moods five times, one
   of them hurried, with the music on: nothing the game holds may grow.
+- `tests/focus.gd`: an open drink in every mood, its light and its turning, and that closing puts the light back (scratch list).
 - `tests/taps.gd`: taps in a real window (every drink of a full counter, odd finger numbers, mouse, wobble, drags, pinch).
   Run it at 390x844, 844x390 and 1600x900 after any change to the input or picking code.
 - `tests/shots.gd`: pictures (reads the saved list, changes nothing). `tests/attract.gd`: the arcade's preview film.

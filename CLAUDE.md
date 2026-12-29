@@ -133,6 +133,20 @@ is our pick**, and they have not seen it yet: which vessels, every design, the w
   (126 programs; desktop Chrome on this PC: about 30 s the first time, 3 s after; the live version 26 s and 78 programs).
 - A model whose name ends in `_wheel` vanishes on import (Godot makes it a vehicle's wheel): keep `nodes/use_name_suffixes=false`.
 
+## A drink in the spotlight (2026-12-29, branch `drink-spotlight`, not live)
+
+The user's words: "When you focus in on a drink the background should go dim and a spot light should shine on the drink, and
+it should slowly rotate if you are not interatcing with it". The numbers and the way are ours.
+
+- `scripts/drink_light.gd`. **The dimming is one see-through black sheet** hung just behind the drink and run down under it to
+  below the camera (dim 0.82), so lamps, lanterns, hologram, portholes and the other drinks go dark alike in any mood, and no
+  light of the room is changed: a mood changed meanwhile cannot undo it, closing only fades it out. The chosen drink's own
+  glass is drawn after it (`render_priority`), so its materials are copies of the counter's (`_shown`).
+- The warm light from above is the old round lamp moved overhead, never a SpotLight3D: the room has none, and the first would
+  have the browser compile every material again. Glass, ice and liquid are told of it by `on_drink`. A soft shaft behind.
+- It turns 22 degrees a second, stops under a finger on the drink, starts again 2 s after the last is lifted; also while the card is
+  read, scrolled or edited. All of these are in the dev panel. `tests/focus.gd` checks and photographs it.
+
 ## The round bar (built 2026-12-26, live 2026-12-27, layout stage)
 
 The user's words (through the orchestrator): "We'll need bottles for all the different types of alcohol to put on the
