@@ -29,13 +29,13 @@ func _run() -> void:
 			main.cam.yaw = -TAU * (1.0 - smoothstep(-1.0, 7.0, s))
 		elif f == 210:
 			main.select("seed_navy_grog")
-		elif f == 285:
+		elif f == 306:
 			main.deselect()
-		elif f == 300:
+		elif f == 321:
 			main.moods.go("storm")
-		elif f == 390:
+		elif f == 405:
 			main.moods.go("deep")
-		if s > 10.5:
+		if s > 11.0:
 			main.cam.yaw = lerpf(main.cam.yaw, 0.35, 0.006)
 		await process_frame
 	quit()

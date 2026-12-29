@@ -84,7 +84,7 @@ not theirs**, and nobody has listened to the music.
   over 20 draws a frame. The card's own buttons still are, but the card is only redrawn when it changes (an open card at rest: about 125 draws in all; 223 before).
 - Turning off shadow meshes, detail levels and tangents in the models' imports saved 3 MB; new models want the same.
 
-## The backlit bar and the moods' light (2026-12-29, not live yet)
+## The backlit bar and the moods' light (2026-12-29, live the same day)
 
 The user's words (through the orchestrator): "The drinks on the bar should be back lit like at fancy bars, and the lighting
 in the bar needs to change to match the mood". **Everything below is our pick**, not seen by them yet:
@@ -135,13 +135,13 @@ is our pick**, and they have not seen it yet: which vessels, every design, the w
   turns unknown glasses to `rocks` and drops unknown fields without changing `edited`; `merge` mends that from a device
   that still has the full copy (`_worn_down`). A device that never had it cannot.
 
-## The joined room (what is live), and the next version
+## The joined room, and what it costs
 
-- **The next version** (2026-12-29, branch `next2`: loading totem, backlit bar, spotlight, menu card, recipe screen, totem lights). At
+- **Live since 2026-12-29** (loading totem, backlit bar, spotlight, menu card, recipe screen, totem lights). At
   390x844: six drinks 99 to 101 draws and 282k to 293k triangles by mood; 56 dressed drinks up to 127 draws and 337k; an open card at
-  rest about 125 draws. 126 programs at first load, as live. Game file 17.1 MB, and 0.4 MB of loading pictures. Chrome on this PC: 20 s the
-  first time, 2.5 s after (live, measured the same way: 19 s and 1.8 s; the time is the programs', and varies with the PC's own cache).
-- What is live, 2026-12-28: six drinks 87 to 89 draws and 272k to 283k triangles by mood (deep sea dearest); 56 dressed
+  rest about 125 draws. 126 programs at first load, as before. Game file 17.1 MB, and 0.4 MB of loading pictures. Chrome on this PC: 20 s the
+  first time, 2.5 s after (the version before, measured the same way: 19 s and 1.8 s; the time is the programs', and varies with the PC's own cache).
+- The version before, 2026-12-28: six drinks 87 to 89 draws and 272k to 283k triangles by mood (deep sea dearest); 56 dressed
   drinks up to 117 draws and 338k. Game file 16.5 MB. **Aim (ours): under 320k in the opening view, file under 20 MB.**
   `tests/costs.gd` lists what each thing in the opening view costs.
 - What was thinned because the camera never comes near it: parts named in `light={...}` in the build scripts' `S.export` (the .blend
@@ -154,7 +154,7 @@ is our pick**, and they have not seen it yet: which vessels, every design, the w
   (126 programs; desktop Chrome on this PC: about 30 s the first time, 3 s after; the live version 26 s and 78 programs).
 - A model whose name ends in `_wheel` vanishes on import (Godot makes it a vehicle's wheel): keep `nodes/use_name_suffixes=false`.
 
-## The loading screen (2026-12-29, not live yet)
+## The loading screen (2026-12-29, live the same day)
 
 The user's words: "Can we make the loading screen the totem pole rotating". The rest is our pick: the round-eyed totem with the
 grinning head (`totem_b`, the one that reads best small), a 7.5 s turn, the lamp glow, a gold line while files download.
@@ -173,7 +173,7 @@ grinning head (`totem_b`, the one that reads best small), a 7.5 s turn, the lamp
 - Pictures: `sh tools/make_loading_sheet.sh <scratch folder>` -> `build/loading_totem.avif` (370 KB) and `.webp` (573 KB, only for
   browsers without AVIF). An export does not touch them. Check: `node tests/loading.cjs build <out> chrome 390x844 3 page`.
 
-## A drink in the spotlight (2026-12-29, not live yet)
+## A drink in the spotlight (2026-12-29, live the same day)
 
 The user's words: "When you focus in on a drink the background should go dim and a spot light should shine on the drink, and
 it should slowly rotate if you are not interatcing with it". The numbers and the way are ours.
@@ -191,7 +191,7 @@ it should slowly rotate if you are not interatcing with it". The numbers and the
 - It turns 22 degrees a second, stops under a finger on the drink, starts again 2 s after the last is lifted; also while the card is
   read, scrolled or edited. All of these are in the dev panel. `tests/focus.gd` checks and photographs it.
 
-## The menu card (2026-12-29, not live yet)
+## The menu card (2026-12-29, live the same day)
 
 The user's words: "The recipe pops up too fast, or the camera moves to slow (the drink shouldnt be hidden in the transition) the
 recipe ui should be a 3d diagetic menu card that slides up not just an image". The way it is done is ours.
@@ -214,7 +214,7 @@ recipe ui should be a 3d diagetic menu card that slides up not just an image". T
 - Alternatives turned down: the flat panel swapped in when the card is at rest (it jumps, and is an image again); a Label3D card (no fields).
 - Buttons and rows on the card are still drawn as shapes, but only while it is redrawn. `tests/menu.gd` works all of it by touch.
 
-## Making a recipe (2026-12-29, not live yet)
+## Making a recipe (2026-12-29, live the same day)
 
 The user's words: "The making a new recipe ui needs work as well". They did not say what was wrong; the design is ours (they were shown a
 mockup of the first page and the picker).
@@ -236,7 +236,7 @@ mockup of the first page and the picker).
   a few swipes and 90 letters.
 - A field filled from outside (`MenuCard.typed`) does not say `text_changed` by itself: it is said for it.
 
-## The totems' lamps and glow (2026-12-29, not live yet)
+## The totems' lamps and glow (2026-12-29, live the same day)
 
 The user's words: "The tikis need spot lights from below looking up at them and like glowing eyes or mouths or led rim
 enhancements (also keep the plain wood versions)". Which totem glows how, the colours and strengths are our pick; so is all eight glowing.
@@ -375,15 +375,15 @@ on the left.
 
 ## State (2026-12-29)
 
-**Not live yet: branch `next2`**, which joins the loading totem, the backlit bar, the spotlight and menu card, the recipe screen and the totems'
-lights. It waits for the user's "push", and goes out with the site's `station-tiki-door`. Checked: `save`, `taps`, `menu`, `new_drink`, `opening`
+**Live since 2026-12-29**, on the user's "Push" (through the orchestrator): the loading totem, the backlit bar, the spotlight and menu card, the
+recipe screen and the totems' lights, together with a bamboo door into the bar on the Wayside Station. Checked before it went: `save`, `taps`, `menu`, `new_drink`, `opening`
 (three sizes), and one run each in Chrome and WebKit with odd finger numbers on a list saved by the live version: nothing lost, a new drink saved
 whole. **Not checked**: a real iPhone (does the totem turn while loading, frame rate, typing, no zoom), a real signed-in save.
 
-**Live since 2026-12-28: the joined room** (finished room, moods, glasses and dressing, ingredients), on the user's "Push"
+**Before that, from 2026-12-28: the joined room** (finished room, moods, glasses and dressing, ingredients), on the user's "Push"
 (through the orchestrator). The commit is the one in the site page's `?v=`; site PRs are listed in the notes file (`tiki-bar.md`).
 Before it: the round bar (2026-12-27), account saving and the cart (2026-12-26).
 
-Checked for the release in Chrome on this PC, inside a page, with made-up finger numbers: opening, a card, edit and cancel, a mood,
+Checked for that release in Chrome on this PC, inside a page, with made-up finger numbers: opening, a card, edit and cancel, a mood,
 and lists saved by the version before it (signed out, and on a stand-in account) opened with nothing lost or changed.
 **Not checked**: a real phone (load time, frame rate, typing), a real signed-in save, anyone listening to the music. Owed tests: README.
