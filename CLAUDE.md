@@ -82,7 +82,7 @@ not theirs**, and nobody has listened to the music.
   VSCO 2 CE, thanks to Versilian Studios, Sam Gossner, Ivy Audio and Simon Dalzell). Tunes written for this bar.
 - Mood and sound choice: `user://bar_room.cfg`, never the cocktails file. Tests set `main.moods.keep_in = ""`.
 - **Always-on buttons come from one picture** (`textures/buttons.png`, `tools/bake_buttons.gd`): drawn as shapes each cost
-  over 20 draws a frame. The card's own buttons still are (an open card is about 210 draws in all, as before the moods).
+  over 20 draws a frame. The card's own buttons still are, but the card is only redrawn when it changes (an open card at rest: about 111 draws in all; 223 before).
 - Turning off shadow meshes, detail levels and tangents in the models' imports saved 3 MB; new models want the same.
 
 ## The glasses and what stands in them (2026-12-28, live the same day)
@@ -113,7 +113,7 @@ is our pick**, and they have not seen it yet: which vessels, every design, the w
   plastic in one material, so a whole quarter's drinks are one draw; its UV says what each corner is (list in
   `build_classics.py`). Both read one small painted picture of the room (`drink_shine.png`) instead of adding up the lamps, which costs a
   phone less than the lit see-through material they replaced; `main.gd` tells them the lamps' light, so moods tint them.
-- **The editor's rows** (`symbol_strip.gd`) are drawn once into a picture: as shapes an open editor was 1,050 draws, now about 250.
+- **The editor's symbols** (`symbol_strip.gd`) are drawn once into a picture: as shapes a page of them was hundreds of draws.
 - An unknown glass or field from a newer version is drawn as a rocks glass or ignored, but **kept in the save**. The first live version
   turns unknown glasses to `rocks` and drops unknown fields without changing `edited`; `merge` mends that from a device
   that still has the full copy (`_worn_down`). A device that never had it cannot.
@@ -165,13 +165,34 @@ recipe ui should be a 3d diagetic menu card that slides up not just an image". T
 - **Decision: a GUI in 3D** (method Claude's pick). Godot's usual pattern (its "GUI in 3D" demo): the Control tree in a SubViewport, its
   picture on a mesh, touches turned into places on the mesh and pushed in. Ours differs in four ways. No Area3D: a ray against the card's
   plane is enough. The picture is drawn at the size it has on screen (sharp at 3x) and **only when something on it changes**, so a resting card is
-  about 90 draws in all, not 240. Its face wears `outside.gdshader` with `as_drawn` (undoes the filmic tone curve, or small print goes
+  about 111 draws in all, not 223. Its face wears `outside.gdshader` with `as_drawn` (undoes the filmic tone curve, or small print goes
   pale), so it needs no program of its own: 126 at first load and 127 after the first opening, as before. And the keyboard:
 - **Phone keyboard**: Godot gives a browser keyboard's words to the window's own focus, and allows one focus a window, so a field in a
   SubViewport never hears them. `_listen_to_page` reads them from the page's hidden text boxes too. Never give a window control the focus to
   relay them: it takes the focus from the field and hangs. With a keyboard up, the field typed in is scrolled to the card's top.
+- On a phone on its side the card is held up to 1.6 times bigger (`zoom`, set by the Hud), or its symbols would be 24 page pixels.
 - Alternatives turned down: the flat panel swapped in when the card is at rest (it jumps, and is an image again); a Label3D card (no fields).
 - Buttons and rows on the card are still drawn as shapes, but only while it is redrawn. `tests/menu.gd` works all of it by touch.
+
+## Making a recipe (2026-12-29, branch `drink-spotlight`, not live)
+
+The user's words: "The making a new recipe ui needs work as well". They did not say what was wrong; the design is ours (they were shown a
+mockup of the first page and the picker).
+
+- `scripts/ui/drink_editor.gd`, on the menu card. One thing at a time: four paper tabs in any order (name and ingredients; glass and
+  colour; ice, garnish, extras; stars, method, garnish words, notes). Glasses and garnishes stand in grids that fit the page (`SymbolStrip.grid`).
+- **An ingredient**: a picture picked, then its amount by tapping a number and a unit; the plus between cross and tick goes straight to the
+  next. The picker offers the ingredients already on the bar first, in the user's own spelling, then `OFFERED` (every name there must find
+  a picture; the test checks). Words typed that are no match can be taken as they are. Lines are dragged by their handle.
+- **The cross is always bottom left, the tick bottom right**, also on the two pages that open over the first, where the cross only undoes
+  that ingredient. Leaving with changes asks in the same row: pencil (go on, under the finger), bin (throw away), tick (save).
+  A page reloaded in the middle of an edit still loses it. The tick without a name goes to the name.
+- **Nothing is rewritten that was not touched**: `drink` is changed only by a choice or a key, words are trimmed only where changed, an amount that
+  is no common measure stays as it is until one is tapped. `tests/new_drink.gd` opens, looks through and saves every starter and an awkward
+  drink and compares them to the letter.
+- A whole drink (name, four ingredients, glass, colour, ice, two garnishes, method, stars) is 27 taps and 16 letters; before, about 21 taps,
+  a few swipes and 90 letters.
+- A field filled from outside (`MenuCard.typed`) does not say `text_changed` by itself: it is said for it.
 
 ## The round bar (built 2026-12-26, live 2026-12-27, layout stage)
 
@@ -233,8 +254,8 @@ A cream menu card in a lashed bamboo frame (modelled: The menu card; its face is
 bamboo-gold rim, cream symbol; `tiki_button.gd`), one hibiscus-coral button for add and for confirming. Symbols
 instead of words everywhere: section marks are a jigger (ingredients), a shaker (method), a lime wheel (garnish) and
 a note (notes); buttons are pencil, bin, tick, cross, plus; glasses, ice and garnishes are picked by symbols traced from
-their own models, in rows that slide sideways (chosen = pale with a coral ring). The only words on
-screen are the drinks' own text and two field hints ("Name", "1 oz"). Palette in `tiki_style.gd`: teak, koa, bamboo
+their own models, in grids (chosen = pale with a coral ring). The only words on
+screen are the drinks' own text, the ingredients' names, the measures and one field hint ("Name"). Palette in `tiki_style.gd`: teak, koa, bamboo
 gold, cream paper, ink brown, hibiscus coral, lagoon teal (amounts), star amber. Phone: the card is a bottom sheet
 (60% of the height) and the camera puts the drink above it; wide screens: the card sits on the right and the drink
 on the left.

@@ -147,7 +147,7 @@ func _process(delta: float) -> void:
 	if _move < 1.0:
 		_wait -= delta
 		if _wait <= 0.0:
-			_move = minf(_move + minf(delta, 0.05) / _takes, 1.0)
+			_move = minf(_move + minf(delta, 0.1) / _takes, 1.0)
 		var s := _move * _move * (3.0 - 2.0 * _move)
 		ring = lerpf(_from["ring"], _goal_ring, s)
 		height = lerpf(_from["height"], _goal_height, s)

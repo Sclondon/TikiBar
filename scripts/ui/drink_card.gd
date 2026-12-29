@@ -1,7 +1,7 @@
 class_name DrinkCard
 extends Control
 ## The face of the menu card (menu_card.gd is the card itself, its frame and where it goes): cream paper. Shows a drink (name, glass, stars, ingredients
-## with amounts, method, garnish, notes) or edits one. Symbols mark the sections instead of headings.
+## with amounts, method, garnish, notes), or holds the editor (drink_editor.gd). Symbols mark the sections instead of headings.
 
 signal closed
 signal saved(drink: Dictionary)
@@ -23,16 +23,8 @@ var _scroll: ScrollContainer
 var _body: VBoxContainer
 var _footer: HBoxContainer
 var _close: TikiButton
-# edit fields
-var _name_edit: LineEdit
-var _glass_strips: Array[SymbolStrip] = []
-var _dress_strips := {}  # "ice", "garnish", "extras"
-var _papers: HBoxContainer  # the umbrella's colours
-var _swatches: Array = []
-var _rows: VBoxContainer
-var _method: TextEdit
-var _garnish: LineEdit
-var _notes: TextEdit
+var editor: DrinkEditor  # while it is being edited
+var others: Callable  # gives the drinks on the bar, for the editor
 var _stars: Array = []
 
 
@@ -66,6 +58,8 @@ func _layout() -> void:
 	_footer.size = Vector2(inner.size.x, foot_h)
 	_close.position = Vector2(size.x - POLE - 76 - 2, POLE + 2)
 	_close.size = Vector2(76, 76)
+	if editing:
+		editor.size = size
 	queue_redraw()
 
 
@@ -91,27 +85,17 @@ func _shade(r: Rect2, a: Color, b: Color, down: bool) -> void:
 		PackedColorArray([a, a if down else b, b, b if down else a]))
 
 
-## Something on it is sliding by itself after a flick.
-func moving() -> bool:
-	if not editing:
-		return false
-	for strip: SymbolStrip in _glass_strips + _dress_strips.values():
-		if is_instance_valid(strip) and strip.sliding():
-			return true
-	return false
-
-
 func scrolled() -> int:
-	return _scroll.scroll_vertical
+	return editor.scrolled() if editing else _scroll.scroll_vertical
 
 
 ## With a phone's keyboard up only the card's upper part is seen: the field being typed in goes to the top of it.
 func keep_in_view(field: Control) -> void:
-	if not editing or not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) or not _scroll.is_ancestor_of(field):
+	if not editing or not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		return
 	await get_tree().process_frame
-	if is_instance_valid(field) and field.is_inside_tree():
-		_scroll.scroll_vertical += int(field.global_position.y - _scroll.global_position.y - 8.0)
+	if editing and is_instance_valid(field) and field.is_inside_tree():
+		editor.keep_in_view(field)
 		changed_look.emit()
 
 
@@ -121,6 +105,7 @@ func show_drink(d: Dictionary) -> void:
 	drink = d.duplicate(true)
 	editing = false
 	_clear()
+	_show_parts()
 	var title := TikiStyle.label(drink["name"] if drink["name"] != "" else "?", 50, TikiStyle.CORAL_DARK, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_body.add_child(_beside_close(title))
@@ -194,263 +179,31 @@ func _ask_delete() -> void:
 func edit_drink(d: Dictionary, is_new: bool) -> void:
 	drink = d.duplicate(true)
 	_was = d.duplicate(true)
-	editing = true
 	_is_new = is_new
 	_clear()
-	_name_edit = LineEdit.new()
-	_name_edit.text = drink["name"]
-	_name_edit.placeholder_text = "Name"
-	_name_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	TikiStyle.style_field(_name_edit, 40, true)
-	_name_edit.text_changed.connect(func(_t): _update_save())
-	_body.add_child(_beside_close(_name_edit))
-	# glass
-	var glasses := VBoxContainer.new()
-	glasses.add_theme_constant_override("separation", 8)
-	_glass_strips.clear()
-	for set_: Array in [GlassKinds.TIKI, GlassKinds.CLASSIC]:
-		var strip := SymbolStrip.make(set_, 84)
-		strip.picked.connect(func(kind: String): _pick_glass(kind); _try())
-		_glass_strips.append(strip)
-		glasses.add_child(strip)
-	_body.add_child(glasses)
-	# colour
-	var cols := HFlowContainer.new()
-	cols.alignment = FlowContainer.ALIGNMENT_CENTER
-	cols.add_theme_constant_override("h_separation", 5)
-	cols.add_theme_constant_override("v_separation", 8)
-	_swatches.clear()
-	for hexs in DrinkBook.COLOURS:
-		var s := TikiButton.make("", 50, "swatch")
-		s.swatch = Color(hexs)
-		s.selected = hexs == drink["colour"]
-		s.pressed.connect(_pick_colour.bind(hexs))
-		_swatches.append(s)
-		cols.add_child(s)
-	_body.add_child(cols)
-	_body.add_child(_dress_box())
-	var stars := _star_row(56, false)
-	stars.alignment = BoxContainer.ALIGNMENT_CENTER
-	_body.add_child(stars)
-	_body.add_child(_rule())
-	# ingredients
-	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override("separation", 8)
-	for ing in drink["ingredients"]:
-		_add_row(ing["amount"], ing["item"])
-	if drink["ingredients"].is_empty():
-		_add_row("", "")
-	var ing_box := VBoxContainer.new()
-	ing_box.add_child(_rows)
-	var more := TikiButton.make("plus", 60)
-	more.pressed.connect(func(): _add_row("", "").get_child(1).grab_focus())
-	var under := MarginContainer.new()  # under the amounts
-	under.add_theme_constant_override("margin_left", int(PICTURE))
-	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	under.add_child(more)
-	ing_box.add_child(under)
-	_body.add_child(ing_box)
-	_method = _text_edit(drink["method"], 120)
-	_body.add_child(_section("shaker", _method))
-	_garnish = LineEdit.new()
-	_garnish.text = drink["garnish"]
-	TikiStyle.style_field(_garnish, 28)
-	_body.add_child(_section("lime", _garnish))
-	_notes = _text_edit(drink["notes"], 140)
-	_body.add_child(_section("note", _notes))
-	var cancel := TikiButton.make("close", 84)
-	cancel.pressed.connect(_cancel_edit)
-	_footer.add_child(cancel)
-	var ok := TikiButton.make("check", 84, "coral")
-	ok.name = "Save"
-	ok.pressed.connect(_save)
-	_footer.add_child(ok)
-	_garnish.text_changed.connect(func(_t): _show_dress())  # until it is chosen by hand, it follows the words
-	_method.text_changed.connect(_show_dress)
-	_garnish.focus_exited.connect(_try_words)
-	_method.focus_exited.connect(_try_words)
-	_pick_glass(drink["glass"])
-	_show_dress()
-	_bring_chosen.call_deferred()
-	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):  # so that the last field can go to the top too
-		var tail := Control.new()
-		tail.custom_minimum_size.y = size.y * 0.6
-		_body.add_child(tail)
+	editing = true
+	editor = DrinkEditor.make(d, is_new, others.call() if others.is_valid() else [])
+	editor.tried.connect(tried.emit)
+	editor.changed_look.connect(changed_look.emit)
+	editor.saved.connect(_on_edited)
+	editor.left.connect(_cancel_edit)
+	editor.size = size
+	add_child(editor)
+	_show_parts()
 	changed_look.emit()
-	_update_save()
-	_scroll.scroll_vertical = 0
-	if is_new:
-		_name_edit.call_deferred("grab_focus")
 
 
-func _add_row(amount: String, item: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	var pic := IngredientIcon.make(item, PICTURE - 8)
-	row.add_child(pic)
-	var a := LineEdit.new()
-	a.text = amount
-	a.placeholder_text = "1 oz"
-	a.custom_minimum_size.x = 128
-	TikiStyle.style_field(a, 26)
-	row.add_child(a)
-	var it := LineEdit.new()
-	it.text = item
-	it.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	TikiStyle.style_field(it, 26)
-	it.text_changed.connect(func(t: String): pic.text = t)
-	row.add_child(it)
-	var x := TikiButton.make("close", 48, "paper")
-	x.icon_colour = TikiStyle.INK_SOFT
-	x.pressed.connect(func(): row.queue_free())
-	row.add_child(x)
-	_rows.add_child(row)
-	return row
-
-
-func _text_edit(text: String, h: float) -> TextEdit:
-	var t := TextEdit.new()
-	t.text = text
-	t.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	t.custom_minimum_size.y = h
-	t.scroll_fit_content_height = true
-	TikiStyle.style_field(t, 26)
-	return t
-
-
-func _pick_glass(kind: String) -> void:
-	drink["glass"] = kind
-	for strip in _glass_strips:
-		strip.choose([kind])
-
-
-## Ice, garnishes and accessories: one row each, and the umbrella's paper when it has one.
-func _dress_box() -> VBoxContainer:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	_dress_strips.clear()
-	for row: Array in [["ice", ["auto"] + DrinkDress.ICE], ["garnish", DrinkDress.GARNISH], ["extras", DrinkDress.EXTRAS]]:
-		var strip := SymbolStrip.make(row[1], 80)
-		strip.picked.connect(_pick_dress.bind(row[0]))
-		_dress_strips[row[0]] = strip
-		box.add_child(strip)
-	_papers = HBoxContainer.new()
-	_papers.alignment = BoxContainer.ALIGNMENT_CENTER
-	_papers.add_theme_constant_override("separation", 8)
-	for hexs: String in DrinkDress.PAPERS:
-		var s := TikiButton.make("", 56, "swatch")
-		s.swatch = Color(hexs)
-		s.pressed.connect(_pick_paper.bind(hexs))
-		_papers.add_child(s)
-	box.add_child(_papers)
-	return box
-
-
-func _dress_now() -> Dictionary:
-	return DrinkDress.of(drink if DrinkDress.by_hand(drink) else _collect())
-
-
-func _show_dress() -> void:
-	var now := _dress_now()
-	_dress_strips["ice"].choose([now["ice"]] + ([] if DrinkDress.by_hand(drink) else ["auto"]))
-	_dress_strips["garnish"].choose(now["bits"])
-	_dress_strips["extras"].choose(now["bits"])
-	_papers.visible = "umbrella" in now["bits"]
-	for i in DrinkDress.PAPERS.size():
-		_papers.get_child(i).selected = DrinkDress.PAPERS[i] == now["umbrella"]
-
-
-## The first choice made here starts from how the drink had dressed itself; the sparkles go back to that.
-func _pick_dress(id: String, row: String) -> void:
-	if id == "auto":
-		drink.erase("dress")
-	else:
-		var now := _dress_now()
-		if row == "ice":
-			now["ice"] = id
-		elif id in now["bits"]:
-			now["bits"].erase(id)
-		else:
-			now["bits"].append(id)
-			for one: Array in [["salt_rim", "sugar_rim"], ["straw_paper", "straw_bamboo", "straw_metal"]]:  # one of these at a time
-				if id in one:
-					for other: String in one:
-						if other != id:
-							now["bits"].erase(other)
-		drink["dress"] = now
-	_show_dress()
-	_try()
-
-
-func _pick_paper(hexs: String) -> void:
-	var now := _dress_now()
-	now["umbrella"] = hexs
-	drink["dress"] = now
-	_show_dress()
-	_try()
+func _show_parts() -> void:
+	for c: Control in [_scroll, _footer, _close]:
+		c.visible = not editing
 
 
 ## The drink as it would be if it were saved now.
 func trial() -> Dictionary:
-	return _collect()
+	return editor.result()
 
 
-func _try() -> void:
-	tried.emit(trial())
-
-
-func _try_words() -> void:
-	if editing and is_inside_tree() and not _garnish.is_queued_for_deletion() and not DrinkDress.by_hand(drink):
-		_try()
-
-
-func _bring_chosen() -> void:
-	for strip in _glass_strips:
-		strip.bring(drink["glass"])
-	var now := _dress_now()
-	_dress_strips["ice"].bring("auto")
-	for row: String in ["garnish", "extras"]:
-		for id: String in _dress_strips[row].buttons:
-			if id in now["bits"]:
-				_dress_strips[row].bring(id)
-				break
-
-
-func _pick_colour(hexs: String) -> void:
-	drink["colour"] = hexs
-	_try()
-	for i in _swatches.size():
-		_swatches[i].selected = DrinkBook.COLOURS[i] == hexs
-
-
-func _update_save() -> void:
-	var ok := _footer.get_node_or_null("Save") as TikiButton
-	if ok:
-		ok.disabled = _name_edit.text.strip_edges() == ""
-
-
-func _collect() -> Dictionary:
-	var d := drink.duplicate(true)
-	d["name"] = _name_edit.text.strip_edges()
-	var ing: Array = []
-	for row in _rows.get_children():
-		if row.is_queued_for_deletion():
-			continue
-		var a: String = (row.get_child(1) as LineEdit).text.strip_edges()
-		var it: String = (row.get_child(2) as LineEdit).text.strip_edges()
-		if a != "" or it != "":
-			ing.append({"amount": a, "item": it})
-	d["ingredients"] = ing
-	d["method"] = _method.text.strip_edges()
-	d["garnish"] = _garnish.text.strip_edges()
-	d["notes"] = _notes.text.strip_edges()
-	return d
-
-
-func _save() -> void:
-	if _name_edit.text.strip_edges() == "":
-		return
-	var d := _collect()
+func _on_edited(d: Dictionary) -> void:
 	editing = false
 	saved.emit(d)
 	show_drink(d)
@@ -458,6 +211,7 @@ func _save() -> void:
 
 func _cancel_edit() -> void:
 	if _is_new:
+		editing = false
 		_on_close()
 	else:
 		show_drink(_was)
@@ -476,8 +230,10 @@ func _clear() -> void:
 	for c in _footer.get_children():
 		c.queue_free()
 	_stars.clear()
-	_glass_strips.clear()
-	_dress_strips.clear()
+	if editor:
+		editor.queue_free()
+		remove_child(editor)
+		editor = null
 
 
 func _section(icon_name: String, content: Control) -> HBoxContainer:

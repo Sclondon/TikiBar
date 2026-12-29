@@ -14,6 +14,7 @@ const GAP := 14.0  # UI units kept clear between drink and card
 
 var card := DrinkCard.new()
 var rest := Rect2(0, 0, 700, 900)
+var zoom := 1.0  # how much bigger than drawn it is held up: on a phone on its side, where everything else is tiny
 var open := false
 var amount := 0.0  # 0 = down out of sight, 1 = at rest
 var exposure := 0.95  # the camera's, set by main.gd
@@ -85,6 +86,11 @@ func send_away() -> void:
 	_let_go()
 
 
+## The size of its face in its own units.
+func page() -> Vector2:
+	return rest.size / zoom
+
+
 ## Is any of it to be seen, or about to be?
 func up() -> bool:
 	return open or amount > 0.0
@@ -121,7 +127,7 @@ func step(delta: float, cam: Camera3D, away: float, drink: Rect2, there: bool) -
 	var clear := not drink.has_area() or not rest.grow(GAP * 0.5).intersects(drink)
 	var rising := open and not _next.is_valid() and (amount > 0.0 or (there and clear))
 	var before := amount
-	amount = move_toward(amount, 1.0 if rising else 0.0, minf(delta, 0.05) / (RISE if rising else SINK))
+	amount = move_toward(amount, 1.0 if rising else 0.0, minf(delta, 0.1) / (RISE if rising else SINK))
 	_since = 0.0 if amount < 1.0 else _since + delta
 	visible = amount > 0.0
 	_put_together()
@@ -151,9 +157,9 @@ func _pose(away: float, down: float, lean: float, vp: Vector2) -> void:
 	var eye := _cam.get_camera_transform().orthonormalized()
 	var unit := 2.0 * away * tan(deg_to_rad(_cam.fov) * 0.5) / vp.y  # metres a UI unit is, that far off
 	var mid := rest.get_center() + Vector2(0, down) - vp * 0.5
-	var turned := Basis(Vector3.RIGHT, deg_to_rad(-lean)).scaled(Vector3.ONE * unit / UNIT)
+	var turned := Basis(Vector3.RIGHT, deg_to_rad(-lean)).scaled(Vector3.ONE * unit * zoom / UNIT)
 	global_transform = eye * Transform3D(turned, Vector3(mid.x * unit, -mid.y * unit, -away))
-	var half := (rest.size * 0.5 + Vector2(16, 16)) * UNIT
+	var half := (page() * 0.5 + Vector2(16, 16)) * UNIT
 	var r := Rect2()
 	for i in 8:
 		var p := _cam.unproject_position(global_transform * Vector3(half.x if i & 1 else -half.x, half.y if i & 2 else -half.y, 0.045 if i & 4 else -0.012))
@@ -163,11 +169,11 @@ func _pose(away: float, down: float, lean: float, vp: Vector2) -> void:
 
 ## The frame at the card's present size.
 func _put_together() -> void:
-	if _made == rest.size:
+	if _made == page():
 		return
-	_made = rest.size
-	var w := rest.size.x * UNIT
-	var h := rest.size.y * UNIT
+	_made = page()
+	var w := _made.x * UNIT
+	var h := _made.y * UNIT
 	var inset := DrinkCard.POLE * 0.5 * UNIT
 	var pole := _kit.find_child("card_pole", true, false) as Node3D
 	var lash := _kit.find_child("card_lash", true, false) as Node3D
@@ -182,24 +188,24 @@ func _put_together() -> void:
 	made.free()
 	_face.scale = Vector3(w, h, 1)
 	card.position = Vector2.ZERO
-	card.size = rest.size
-	_view.size_2d_override = Vector2i(rest.size.round())
+	card.size = _made
+	_view.size_2d_override = Vector2i(_made.round())
 	_sharp = 0.0
 
 
 ## Redraws the face if anything on it may have changed: for a while after a touch, a key or new contents, while it slides on
 ## after a flick, and ten times a second for a blinking caret.
 func _draw_face(delta: float) -> void:
-	var sharp := get_viewport().get_screen_transform().get_scale().x
+	var sharp := get_viewport().get_screen_transform().get_scale().x * zoom
 	sharp *= 1.0 if sharp > 1.2 else 1.35  # few pixels: a little finer than the screen, for the slight lean
 	if not is_equal_approx(sharp, _sharp):
 		_sharp = sharp
-		_view.size = Vector2i((rest.size * sharp).round())
+		_view.size = Vector2i((_made * sharp).round())
 		wake()
-	if card.moving() or card.scrolled() != _scrolled:
+	if card.scrolled() != _scrolled:
 		_scrolled = card.scrolled()
 		wake(0.2)
-	_awake -= delta
+	_awake -= minf(delta, 0.05)  # (counted in frames when they are slow: one long one must not use it all up)
 	_blink += delta
 	if _awake > 0.0 or (_view.gui_get_focus_owner() != null and _blink > 0.1):
 		_blink = 0.0
@@ -215,16 +221,16 @@ func at(on: Vector2) -> Vector2:
 	if hit == null:
 		return Vector2(-1e4, -1e4)
 	var p: Vector3 = global_transform.affine_inverse() * (hit as Vector3) / UNIT
-	return Vector2(p.x + rest.size.x * 0.5, rest.size.y * 0.5 - p.y)
+	return Vector2(p.x + _made.x * 0.5, _made.y * 0.5 - p.y)
 
 
 ## Where on screen a place on the card is.
 func on_screen_at(p: Vector2) -> Vector2:
-	return _cam.unproject_position(global_transform * (Vector3(p.x - rest.size.x * 0.5, rest.size.y * 0.5 - p.y, 0) * UNIT))
+	return _cam.unproject_position(global_transform * (Vector3(p.x - _made.x * 0.5, _made.y * 0.5 - p.y, 0) * UNIT))
 
 
 func _on_card(p: Vector2) -> bool:
-	return Rect2(Vector2.ZERO, rest.size).grow(6).has_point(p)
+	return Rect2(Vector2.ZERO, _made).grow(6).has_point(p)
 
 
 ## Takes an event that is the card's: true if it was. A finger that lands on the card is its own until lifted.
@@ -312,10 +318,12 @@ func typed(text: String, caret: int) -> void:
 	_view.push_text_input(text)
 	if field is LineEdit:
 		field.caret_column = caret
+		field.text_changed.emit(text)  # (set from outside, a field does not say so itself)
 	elif field is TextEdit:
 		var before := text.left(caret).split("\n")
 		field.set_caret_line(before.size() - 1)
 		field.set_caret_column(before[-1].length())
+		field.text_changed.emit()
 	wake()
 
 

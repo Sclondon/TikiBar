@@ -167,6 +167,7 @@ func _run() -> void:
 		await create_timer(1.0).timeout
 		for at: int in [0, DrinkBook.GLASSES.size() - 2]:
 			main.hud.card.edit_drink(every[at], false)
+			main.hud.card.editor.show_page(1)
 			await create_timer(0.8).timeout
 			await _snap("picker_%d" % at)
 			await _cost("editing")

@@ -31,7 +31,7 @@ var _drink_nodes := {}  # id -> Node3D: where it is; it holds a model of its own
 var _selected := ""
 var _turn := Vector2.ZERO  # how far the chosen drink has been turned by hand: round, and tipped
 var _spin := 0.0  # how much of its own turning it is doing: 0 held still, 1 full speed
-var _framed := ""  # the glass the camera was last set for
+var _framed := Vector3.ZERO  # the size of drink the camera was last set for
 var _still := 0.0  # seconds since it was last touched
 var _press_ok := false  # this press can still be a tap
 var _press_index := 0
@@ -125,7 +125,7 @@ func _refresh_drinks() -> void:
 	_shelf.set_out(standing)
 	if hud:
 		hud.refresh_add(book.drinks.size() < max_drinks())
-	if hud and hud.card.editing and _selected != "":  # the counter was set out afresh under a drink being edited
+	if hud and hud.card.editing and _selected != "" and menu.open:  # the counter was set out afresh under a drink being edited
 		_on_tried(hud.card.trial())
 	elif _selected != "":  # the account may have sent a newer copy, or a deletion
 		if not _drink_nodes.has(_selected):
@@ -159,7 +159,7 @@ func _on_tried(d: Dictionary) -> void:
 			return
 		_stand(d, i).set_meta("lift", 1.0)
 	_make_over(id, d)
-	if d["glass"] != _framed:
+	if not _bounds(_drink_nodes[id]).is_equal_approx(_framed):  # an umbrella needs more room than none
 		_frame(d)
 
 
@@ -235,7 +235,7 @@ func _process(delta: float) -> void:
 
 ## Moves a drink along its way from the counter (0) to its place over the edge (1): up first, then out.
 func _lift(n: Node3D, by: float) -> void:
-	var l := clampf(float(n.get_meta("lift")) + clampf(by, -0.12, 0.12), 0.0, 1.0)
+	var l := clampf(float(n.get_meta("lift")) + clampf(by, -0.25, 0.25), 0.0, 1.0)
 	n.set_meta("lift", l)
 	var slot: Vector3 = n.get_meta("slot")
 	var spot := _show_spot(slot)
@@ -464,10 +464,10 @@ func select(id: String) -> void:
 ## Brings the camera to a drink floating clear of its card: as near as it fits the room left over, whichever way it is turned.
 func _frame(d: Dictionary) -> void:
 	var n: Node3D = _drink_nodes[d["id"]]
-	_framed = d["glass"]
 	var all := get_viewport().get_visible_rect().size
 	var room_left := Rect2(0, 0, all.x, menu.rest.position.y) if hud.is_portrait() else Rect2(0, 0, menu.rest.position.x, all.y)
-	var b := _bounds(n) * glass_scale
+	_framed = _bounds(n)
+	var b := _framed * glass_scale
 	var half := tan(deg_to_rad(cam.fov) * 0.5) / all.y  # half a metre's worth a UI unit at one metre
 	var tip := _lean(d)
 	var down := tip + 0.2  # it is seen from above by its lean and the camera's own

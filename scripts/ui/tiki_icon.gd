@@ -131,6 +131,9 @@ static func draw_icon(ci: CanvasItem, name: String, rect: Rect2, c: Color, line 
 			else:
 				ci.draw_line(at.call(0.64, 0.38), at.call(0.88, 0.62), c, w, true)
 				ci.draw_line(at.call(0.88, 0.38), at.call(0.64, 0.62), c, w, true)
+		"find":  # a magnifying glass
+			ci.draw_arc(at.call(0.42, 0.42), s * 0.24, 0, TAU, 28, c, w, true)
+			ci.draw_line(at.call(0.6, 0.6), at.call(0.84, 0.84), c, w * 1.4, true)
 		_:
 			ci.draw_circle(at.call(0.5, 0.5), s * 0.3, c)
 

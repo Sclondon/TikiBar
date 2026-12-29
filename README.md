@@ -17,9 +17,9 @@ Public repo github.com/Sclondon/TikiBar; GitHub Pages serves `build/` at sclondo
   drag turns it. Its card opens (name, glass, stars, ingredients with amounts, method,
   garnish, notes). Tap a star to rate it (tap the same star again to clear).
 - Card buttons: pencil = edit, bin = delete (then tick to confirm, cross to keep), cross at the corner = close.
-- The coral **+** adds a drink: name, glass (26: a row of tiki vessels, a row of classics, slid sideways), liquid colour (ten),
-  ice, garnishes and accessories (a row each; see Dressing), stars, ingredient rows (+ adds a row, x drops
-  one), method, garnish, notes; tick saves, cross cancels. The + greys out when all 56 places are full.
+- The coral **+** adds a drink, on four tabs in any order: its name and ingredients (pick by picture, or type to find; then tap an amount; drag
+  a line by its handle), its glass (26) and colour (ten), its ice, garnish and extras (see Dressing), its stars, method and notes. The tick saves; the
+  cross leaves, and asks first if anything would be lost. The + greys out when all 56 places are full.
 - Saved on this device (`user://cocktails.json`; in the browser that is IndexedDB) and, signed in on the site, on the
   account after every change. Signed out or offline this device's copy goes on, and is joined to the account's later.
   A first visit starts from six classics: Mai Tai, Zombie,
@@ -52,7 +52,7 @@ The words it knows are in `scripts/drink_dress.gd` (`_read_ice`, `_read_bits`), 
 | `scripts/outside_scene.gd`, `scripts/outside/` | What the views outside share; each view |
 | `shaders/` | The hologram look, and everything solid outside the portholes |
 | `scripts/orbit_cam.gd` | Goes round the bar, pinch / wheel, glides to a drink, overview that fits the screen's shape |
-| `scripts/ui/` | `hud.gd` (screen layout), `drink_card.gd` (card: view and edit), `tiki_button.gd`, `tiki_icon.gd` (drawn symbols), `tiki_style.gd` (colours, fonts) |
+| `scripts/ui/` | `hud.gd` (screen layout), `drink_card.gd` (what is on the card), `drink_editor.gd` (making and changing a drink), `tiki_button.gd`, `tiki_icon.gd` (drawn symbols), `tiki_style.gd` (colours, fonts) |
 | `scripts/drink_light.gd`, `scripts/menu_card.gd` | An open drink's light in the dimmed room; the recipe's card, how it moves and how touches reach it |
 | `scripts/dev_panel.gd` | Testing knobs |
 | `scripts/ingredient_match.gd`, `ui/ingredient_icon.gd` | The small picture beside each ingredient: finds it from the user's own words (a word list, never changes them) in `textures/ingredients.png`; `ingredient_cells.gd` is written by the render script |
@@ -62,7 +62,7 @@ The words it knows are in `scripts/drink_dress.gd` (`_read_ice`, `_read_bits`), 
 | `scripts/drink_models.gd`, `scripts/drink_shelf.gd` | The pieces of a drink and what they are made of; the counter's drinks melted into a few draws a quarter |
 | `scripts/drink_dress.gd` | Ice, garnishes and accessories: read from the words or chosen, and set in the glass |
 | `scripts/glass_kinds.gd`, `scripts/dress_shapes.gd` | Written by the build scripts: every glass's places and symbol, every garnish's symbol |
-| `scripts/ui/drink_icon.gd`, `scripts/ui/symbol_strip.gd` | Those symbols drawn; a row of them that slides sideways |
+| `scripts/ui/drink_icon.gd`, `scripts/ui/symbol_strip.gd` | Those symbols drawn; a grid of them |
 | `shaders/drink_glass`, `shaders/drink_sheen` | Clear glass; and the drink, ice, slush, metal and paper (they read a painted picture of the room, `textures/drink_shine.png`, instead of adding up the lamps) |
 | `models/tiki_mugs`, `classic_glasses`, `dressing`, `garnishes` | The ten sculpted vessels, the sixteen glasses with every drink's liquid, the ice and accessories, the fruit. `<name>_lo` is the bar's light version. `glasses` is retired |
 | `fonts/` | Kavoon (titles) and Fredoka (text), both SIL OFL, licences beside them |
@@ -114,6 +114,8 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
   of them hurried, with the music on: nothing the game holds may grow.
 - `tests/opening.gd`: opens and closes drinks from all round the ring and measures at every frame that card and drink never overlap (also `--slow`);
   every glass at rest; stills of the steps. `tests/menu.gd`: everything on the card by touch. Run both at 390x844, 844x390 and 1600x900.
+- `tests/new_drink.gd`: a whole drink made by touch, its ingredients changed and undone, every drink saved unchanged the same to the letter; costs.
+  `tests/editor_shots.gd`: stills of the editor's pages.
 - `tests/focus.gd`: an open drink in every mood, its light and its turning, and that closing puts the light back (scratch list).
 - `tests/taps.gd`: taps in a real window (every drink of a full counter, odd finger numbers, mouse, wobble, drags, pinch).
   Run it at 390x844, 844x390 and 1600x900 after any change to the input or picking code.

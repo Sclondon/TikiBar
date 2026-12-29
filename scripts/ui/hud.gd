@@ -42,6 +42,7 @@ func _ready() -> void:
 	hint.size = Vector2(120, 120)
 	root.add_child(hint)
 	card = menu.card
+	card.others = func() -> Array: return main.book.drinks
 	root.resized.connect(_layout)
 	_layout()
 	if _dev_wanted():
@@ -74,19 +75,25 @@ func is_portrait() -> bool:
 	return s.y >= s.x * 0.9
 
 
+## On a phone on its side a UI unit is a third of a page pixel: the card is held up bigger, or nobody could hit its symbols.
+func _zoom() -> float:
+	return 1.0 if is_portrait() else clampf(0.5 / maxf(main._screen_px(), 0.01), 1.0, 1.6)
+
+
 func _card_rect() -> Rect2:
 	var s := root.size
 	if is_portrait():
 		var w: float = min(s.x - 24, 700)
 		var h: float = min(s.y * 0.6, 900)
 		return Rect2(Vector2((s.x - w) * 0.5, s.y - h - 12), Vector2(w, h))
-	var w2: float = clamp(s.x * 0.4, 520, 680)
+	var w2: float = clamp(s.x * 0.4, 520, 680) * _zoom()
 	var h2: float = s.y - 48
 	return Rect2(Vector2(s.x - w2 - 24, 24), Vector2(w2, h2))
 
 
 func _layout() -> void:
 	var s := root.size
+	menu.zoom = _zoom()
 	menu.rest = _card_rect()
 	if is_portrait():
 		add_button.position = Vector2((s.x - 128) * 0.5, s.y - 128 - 36)

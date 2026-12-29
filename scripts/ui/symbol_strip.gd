@@ -17,6 +17,7 @@ var _finger := 0
 var _from := Vector2.INF
 var _sideways := false
 var _photo: SubViewport
+var _still := false  # a grid
 var _scale := 0.0  # of the picture taken
 
 
@@ -39,6 +40,18 @@ static func make(ids: Array, px: float) -> SymbolStrip:
 		s.buttons[ids[i]] = b
 	s.resized.connect(s._slide.bind(0.0))
 	s.resized.connect(s._photograph)
+	return s
+
+
+## The same symbols in rows of `across`, all in sight: nothing slides.
+static func grid(ids: Array, px: float, across: int) -> SymbolStrip:
+	var s := make(ids, px)
+	s._still = true
+	for i in ids.size():
+		s.buttons[ids[i]].position = Vector2(i % across * (px + GAP), floorf(i / float(across)) * (px + GAP) + 1)
+	s.custom_minimum_size = Vector2(across * (px + GAP) - GAP, ceilf(ids.size() / float(across)) * (px + GAP))
+	s.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	s.clip_contents = false
 	return s
 
 
@@ -107,12 +120,16 @@ func _length() -> float:
 
 
 func _slide(by: float) -> void:
+	if _still:
+		return
 	var over := _length() - size.x
 	_at = clampf(_at + by, 0.0, over) if over > 0.0 else over * 0.5  # a short row stands in the middle
 	_row.position.x = -_at
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _still:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed and _from == Vector2.INF:
 			_finger = event.index  # (never assume it is 0: iPhones number touches as they like)
