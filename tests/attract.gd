@@ -1,6 +1,6 @@
 extends SceneTree
 ## The arcade's preview film: 16 s of the bar with the six starter drinks (a scratch list, never the saved one), a turn
-## all the way round it and two cards opened; quits by itself. Recorded with Movie Maker at 30 fps, 960x540 through a temporary
+## all the way round it, a card opened and the moods changing; quits by itself. Recorded with Movie Maker at 30 fps, 960x540 through a temporary
 ## override.cfg:
 ##   godot --path . --audio-driver Dummy --position 400,1500 --fixed-fps 30 --write-movie <dir>/f.png -s res://tests/attract.gd -- --list=<an empty folder>
 
@@ -29,13 +29,13 @@ func _run() -> void:
 			main.cam.yaw = -TAU * (1.0 - smoothstep(-1.0, 7.0, s))
 		elif f == 210:
 			main.select("seed_navy_grog")
+		elif f == 285:
+			main.deselect()
 		elif f == 300:
-			main.deselect()
-		elif f == 330:
-			main.select("seed_painkiller")
-		elif f == 420:
-			main.deselect()
-		elif s > 14.3:
-			main.cam.yaw = lerpf(main.cam.yaw, 0.5, 0.02)
+			main.moods.go("storm")
+		elif f == 390:
+			main.moods.go("deep")
+		if s > 10.5:
+			main.cam.yaw = lerpf(main.cam.yaw, 0.35, 0.006)
 		await process_frame
 	quit()

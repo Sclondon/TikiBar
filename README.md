@@ -97,7 +97,7 @@ node tools/make_music.js                                          # the three lo
 "$G" --headless --path . --export-release "Web" build/index.html && node tools/patch_web_gl.js build/index.js
 ```
 
-`build/` is recorded in git (~40 MB, mostly the engine), because GitHub Pages serves it to the site page `/tiki-bar`.
+`build/` is recorded in git (~47 MB, mostly the engine), because GitHub Pages serves it to the site page `/tiki-bar`.
 Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the browser memory leak).
 
 ## Tests

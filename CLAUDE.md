@@ -11,7 +11,7 @@ Read `README.md` first (controls, layout, commands, tests owed). Placeholder nam
 - Published 2026-12-26 on their "Push": public repo Sclondon/TikiBar (Pages serves `build/`), site page `/tiki-bar`. Bump `?v=` in the site's `src/pages/TikiBar/page.tsx` with each game push.
 - Stage: layout. They are still shaping it, so no test suites yet (the owed list is in the README).
 
-## The finished room (started 2026-12-28, branch `finished-room`, not live)
+## The finished room (started 2026-12-28, live the same day)
 
 The user's calls:
 - "Yes" (2026-12-28), asked whether they are happy with the round layout and the look of the concept picture
@@ -42,7 +42,7 @@ Claude's arrangement for the last three (our pick, **not yet approved**; the num
 - Retired in place, out of the web export: `round_bar`, `totem`, `palm`, `blockout`, `jukebox` (the carved totems and jukebox replaced them).
 - Budget: see The joined room.
 
-## The moods (2026-12-28, branch `moods`, not live)
+## The moods (2026-12-28, live the same day)
 
 The user's words: "we need port hole windows that we can put different scenes in the window, and a hologram jukebox
 projector to display different animated models that match the mood of the lighting, music, and outside scene". They were
@@ -85,7 +85,7 @@ not theirs**, and nobody has listened to the music.
   over 20 draws a frame. The card's own buttons still are (an open card is about 210 draws in all, as before the moods).
 - Turning off shadow meshes, detail levels and tangents in the models' imports saved 3 MB; new models want the same.
 
-## The glasses and what stands in them (2026-12-28, in branch `next`, not live)
+## The glasses and what stands in them (2026-12-28, live the same day)
 
 The user's words, through the orchestrator (2026-12-28): "Lets make high quality tiki theme cocktail glasses and classic
 cocktail glasses as well"; then "Sure lets do accessories, ice, garnishes,umbrellas, frozen drinks". **Everything else here
@@ -118,7 +118,7 @@ is our pick**, and they have not seen it yet: which vessels, every design, the w
   turns unknown glasses to `rocks` and drops unknown fields without changing `edited`; `merge` mends that from a device
   that still has the full copy (`_worn_down`). A device that never had it cannot.
 
-## The joined room (branch `next`: moods, glasses, ingredients)
+## The joined room (moods, glasses, ingredients)
 
 - Costs at 390x844, 2026-12-28: six drinks 87 to 89 draws and 272k to 283k triangles by mood (deep sea dearest); 56 dressed
   drinks up to 117 draws and 338k. Game file 16.5 MB. **Aim (ours): under 320k in the opening view, file under 20 MB.**
@@ -250,8 +250,10 @@ on the left.
 
 ## State (2026-12-28)
 
-**Live: the round bar of 2026-12-27.** Not live: branch `next`, which joins the finished room, moods, glasses and dressing, and ingredients;
-its export was run in Chrome and WebKit on this PC, never yet on a real phone. Still owed: README. Account saving and the cart were added
-the same day (tested with `tests/save.gd` and in a browser with a stand-in account; no real signed-in save checked yet).
-The round bar went live on 2026-12-27, stand-ins and all: the user saw its pictures and said "push".
-The layout and the concept picture were approved the next day (see The finished room).
+**Live since 2026-12-28: the joined room** (finished room, moods, glasses and dressing, ingredients), on the user's "Push"
+(through the orchestrator). The commit is the one in the site page's `?v=`; site PRs are listed in the notes file (`tiki-bar.md`).
+Before it: the round bar (2026-12-27), account saving and the cart (2026-12-26).
+
+Checked for the release in Chrome on this PC, inside a page, with made-up finger numbers: opening, a card, edit and cancel, a mood,
+and lists saved by the version before it (signed out, and on a stand-in account) opened with nothing lost or changed.
+**Not checked**: a real phone (load time, frame rate, typing), a real signed-in save, anyone listening to the music. Owed tests: README.
