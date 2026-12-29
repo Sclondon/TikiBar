@@ -227,8 +227,10 @@ func _move(by: float, row: IngredientLine) -> void:
 # ---- its glass and colour
 
 func _page_glass() -> void:
-	var px := _px(7)
-	var all := SymbolStrip.grid(GlassKinds.TIKI + GlassKinds.CLASSIC, px, 7)
+	var kinds := GlassKinds.TIKI + GlassKinds.CLASSIC
+	var colour := 68.0
+	var fit := _fit([kinds.size()], colour * 2 + 8 + 16 * 2 + 3)
+	var all := SymbolStrip.grid(kinds, fit.x, int(fit.y))
 	all.picked.connect(func(id: String) -> void:
 		drink["glass"] = id
 		all.choose([id])
@@ -245,7 +247,7 @@ func _page_glass() -> void:
 	cols.add_theme_constant_override("v_separation", 8)
 	_swatches.clear()
 	for hexs: String in DrinkBook.COLOURS:
-		var s := _swatch(hexs, 72, hexs == drink["colour"])
+		var s := _swatch(hexs, colour, hexs == drink["colour"])
 		s.pressed.connect(func() -> void:
 			drink["colour"] = hexs
 			for i in _swatches.size():
@@ -256,8 +258,20 @@ func _page_glass() -> void:
 	_body.add_child(cols)
 
 
-func _px(across: int) -> float:
-	return floorf(minf((_across() + GAP) / across - GAP, 96.0))
+## The biggest symbols that let blocks of so many stand on the page without scrolling, with `beside` left for the rest, and how
+## many go in a row: six or seven, whichever comes out bigger. A short card (a phone on its side) scrolls rather than shrink further.
+func _fit(blocks: Array, beside: float) -> Vector2:
+	var best := Vector2.ZERO
+	for across: int in [6, 7]:
+		var rows := 0
+		for n: int in blocks:
+			rows += ceili(n / float(across))
+		var wide := (_across() + GAP) / across - GAP
+		var high := (_scroll.size.y - 4.0 - beside) / rows - GAP
+		var px := floorf(minf(minf(wide, high), 100.0))
+		if px > best.x:
+			best = Vector2(px, across)
+	return best if best.x >= 72.0 else Vector2(floorf(minf((_across() + GAP) / 7.0 - GAP, 96.0)), 7)
 
 
 func _swatch(hexs: String, px: float, chosen: bool) -> TikiButton:
@@ -271,27 +285,19 @@ func _swatch(hexs: String, px: float, chosen: bool) -> TikiButton:
 # ---- its ice, garnish and extras
 
 func _page_dress() -> void:
-	var px := _px(7)
-	for row: Array in [["ice", ["auto"] + DrinkDress.ICE], ["garnish", DrinkDress.GARNISH], ["extras", DrinkDress.EXTRAS]]:
-		if row[0] != "ice":
-			_body.add_child(_rule())
-		var g := SymbolStrip.grid(row[1], px, 7)
-		g.picked.connect(pick_dress.bind(row[0]))
-		_grids[row[0]] = g
-		_body.add_child(g)
-	_papers = HBoxContainer.new()
-	_papers.alignment = BoxContainer.ALIGNMENT_CENTER
-	_papers.add_theme_constant_override("separation", 14)
-	for hexs: String in DrinkDress.PAPERS:
-		var s := _swatch(hexs, 68, false)
-		s.pressed.connect(func() -> void:
-			var now := DrinkDress.of(drink)
-			now["umbrella"] = hexs
-			drink["dress"] = now
-			_show_dress()
-			_try())
-		_papers.add_child(s)
-	_body.add_child(_papers)
+	var bits := DrinkDress.GARNISH + DrinkDress.EXTRAS  # one block, so that no row is left half empty between them
+	var ice := ["auto"] + DrinkDress.ICE
+	var fit := _fit([ice.size(), bits.size()], 16 * 2 + 3)
+	var top := SymbolStrip.grid(ice, fit.x, int(fit.y))
+	top.picked.connect(pick_dress.bind("ice"))
+	_grids["ice"] = top
+	_body.add_child(top)
+	_body.add_child(_rule())
+	var all := SymbolStrip.grid(bits, fit.x, int(fit.y))
+	all.picked.connect(pick_dress.bind("bits"))
+	_grids["garnish"] = all
+	_grids["extras"] = all
+	_body.add_child(all)
 	_show_dress()
 
 
@@ -300,6 +306,8 @@ func _show_dress() -> void:
 	_grids["ice"].choose([now["ice"]] + ([] if DrinkDress.by_hand(drink) else ["auto"]))
 	_grids["garnish"].choose(now["bits"])
 	_grids["extras"].choose(now["bits"])
+	if _papers == null or not is_instance_valid(_papers) or _papers.is_queued_for_deletion():
+		return
 	_papers.visible = "umbrella" in now["bits"]
 	for i in DrinkDress.PAPERS.size():
 		_papers.get_child(i).selected = DrinkDress.PAPERS[i] == now["umbrella"]
@@ -603,6 +611,8 @@ func _show_foot() -> void:
 	elif _over == "":
 		_foot_button("close", "wood", 0.0, _leave).name = "Cancel"
 		_foot_button("check", "coral", 1.0, _save).name = "Save"
+		if page == 2:
+			_umbrella_papers()
 	elif _over == "pick":
 		_foot_button("close", "wood", 0.0, _back).name = "Cancel"
 	else:
@@ -620,6 +630,27 @@ func _foot_button(icon_name: String, kind: String, across: float, what: Callable
 	_foot.add_child(b)
 	return b
 
+
+
+## The umbrella's papers, between the cross and the tick while there is an umbrella.
+func _umbrella_papers() -> void:
+	var n := DrinkDress.PAPERS.size()
+	var room := _foot.size.x - (12.0 + 92.0 + 14.0) * 2
+	var px := minf(floorf((room + 4.0) / n - 4.0), 68.0)
+	_papers = HBoxContainer.new()
+	_papers.add_theme_constant_override("separation", 4)
+	_papers.position = Vector2((_foot.size.x - n * (px + 4.0) + 4.0) * 0.5, (92.0 - px) * 0.5)
+	for hexs: String in DrinkDress.PAPERS:
+		var s := _swatch(hexs, px, false)
+		s.pressed.connect(func() -> void:
+			var now := DrinkDress.of(drink)
+			now["umbrella"] = hexs
+			drink["dress"] = now
+			_show_dress()
+			_try())
+		_papers.add_child(s)
+	_foot.add_child(_papers)
+	_show_dress()
 
 func _back() -> void:
 	if _at >= 0 and not _before.is_empty():

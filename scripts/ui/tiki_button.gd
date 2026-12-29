@@ -13,6 +13,7 @@ var selected := false:
 		queue_redraw()
 var icon_colour := TikiStyle.CREAM
 var icon_filled := true
+var icon_share := 0.52  # how much of the disc the symbol takes, half across
 var photo: Texture2D  # a picture to show instead of drawing: this button at photo_at, and below it the chosen one
 var photo_at := Vector2.ZERO
 var photo_px := 0.0
@@ -94,5 +95,5 @@ func _draw() -> void:
 			ic = ic.darkened(0.14)
 	elif selected:
 		ic = TikiStyle.CORAL_DARK
-	TikiIcon.draw_icon(self, icon, Rect2(c + press - Vector2(r, r) * 0.52, Vector2(r, r) * 1.04), Color(ic, dim), 0.1,
+	TikiIcon.draw_icon(self, icon, Rect2(c + press - Vector2(r, r) * icon_share, Vector2(r, r) * icon_share * 2.0), Color(ic, dim), 0.1,
 		icon_filled)

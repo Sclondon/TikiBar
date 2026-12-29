@@ -44,6 +44,9 @@ func _run() -> void:
 	for p: Array in [[0, "what"], [1, "glass"], [2, "dress"], [3, "how"]]:
 		e.show_page(p[0])
 		await _snap("page_" + p[1])
+	e.show_page(2)
+	e.pick_dress("umbrella", "bits")
+	await _snap("page_umbrella")
 	e.show_page(0)
 	e._pick(-1)
 	await _snap("picker")

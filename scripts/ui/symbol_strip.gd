@@ -82,6 +82,7 @@ func _photograph() -> void:
 		for row in 2:
 			var b := TikiButton.make(id, cell)
 			b.baked = false
+			b.icon_share = 0.59  # these are read by shape
 			b.selected = row == 1
 			b.position = Vector2(i * cell, row * floorf(cell * 1.1))  # (its shadow hangs a little below it)
 			b.size = Vector2(cell, cell)
