@@ -340,7 +340,7 @@ on the left.
   `tools/patch_web_gl.js` after every export. Saving checked in headless Chrome inside an iframe: the file lands in
   IndexedDB (`/userfs/godot/app_userdata/Tiki Bar/cocktails.json`).
 
-## One bar for everybody (2026-12-30, built, not live yet)
+## One bar for everybody (live since 2026-12-29, site PR #345)
 
 The user's words: "It shouldn't be per account, everyone should see the recipes that I get to make". Then, told that going by the site's
 admin list means every admin could edit it and not only him: "Use the admin list". So everybody sees one bar and opens its cards; the site's admins
@@ -364,7 +364,7 @@ add, edit, delete and star; nobody else has a plus, pencil, bin or star to tap (
   `server/tikiBar/starters.js` with it.
 - Not fetched: the last list shown on that device, or an empty counter; asked again every 20 s. Starters while nobody has put a drink on the bar.
 - A game kept by a browser from before (it says HELLO with no `version`) is answered as it always was: a list of its own at `/pet-save/tikibar`.
-- **Going live, in this order**: the site (its `?v=` is this game's commit), then the game straight after.
+- If the messages change again: the site goes live first (its `?v=` is the game's commit), then the game straight after.
 - Known limits: a whole drink wins, not each field; past the counter's 56 places the rest are kept but not shown.
 
 ## Gotchas met here
