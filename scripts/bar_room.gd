@@ -8,12 +8,14 @@ const BOTTLES_PER_BAY := 7  # between two canopy posts, on each shelf
 const BOTTLE_SCALE := 1.15
 const CANOPY_LAYER := 4  # the light over the bottles passes it by: lit from so near, the straw outshone the hologram
 const TOTEM_LAYER := 2  # only the totems are on it, for the one light meant for them
+const BACKLIT_LAYER := 8  # only the drinks on the counter are on it, for the one light that comes from behind them
 
 var outside: OutsideView
 var hologram: Node3D  # stand a hologram here: clear for 0.8 m up and 0.9 m across
 var drink_places: Array[Vector3] = []
 var roof: OmniLight3D  # the light up in the roof, and the one straight down: the moods set them (moods.gd)
 var high: DirectionalLight3D
+var behind: OmniLight3D  # the backlight on what light cannot pass through: mugs, fruit, straws
 var veil: MeshInstance3D  # the portholes' glass clouded over, for a moment, while the view behind it changes
 var lamps: Array[OmniLight3D] = []  # the lantern lights and the light over the tower; main.gd flickers them
 
@@ -36,6 +38,7 @@ func _init() -> void:
 		(n as MeshInstance3D).layers = CANOPY_LAYER
 	_barware = _fixed("barware")
 	_fixed("garnish_bar")
+	_fixed("bar_glow")  # the counter's backlight and the light that spills from it (tools/build_bar_glow.py)
 	_furnish()
 	_totems()
 	_jukebox()
@@ -245,6 +248,12 @@ func _lights() -> void:
 	faces.light_cull_mask = TOTEM_LAYER
 	faces.position = Vector3(0, 0.5, 0)
 	add_child(faces)
+	behind = OmniLight3D.new()  # in the middle, a little above the counter: it reaches every drink from behind
+	behind.omni_range = 5.0
+	behind.omni_attenuation = 0.5
+	behind.light_cull_mask = BACKLIT_LAYER
+	behind.position = Vector3(0, 2.1, 0)
+	add_child(behind)
 	high = DirectionalLight3D.new()  # straight down, as from the roof's lanterns: the thatch's outer side, palms, seating
 	high.rotation_degrees = Vector3(-90, 0, 0)
 	add_child(high)

@@ -69,9 +69,9 @@ static func named(id: String) -> StandardMaterial3D:
 				m.albedo_color = Color(0.8, 0.92, 0.92, 0.3)
 				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 				m.roughness = 0.1
-			"glow_panel":
+			"glow_panel", "bar_stone":  # the lit panels behind the bottles, and the lit stone under the drinks: pale, the mood colours them
 				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				m.albedo_texture = load("res://textures/glow.png")
+				m.albedo_texture = load("res://textures/onyx.png")
 				m.albedo_color = Color(0.86, 0.7, 0.5)
 			"bits_glow":  # lanterns, puffer lamps, the fridges' insides
 				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -105,6 +105,8 @@ static func named(id: String) -> StandardMaterial3D:
 					m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 					m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 					m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			"bar_wash":  # light spilling from hidden strips, added to what it falls on
+				return _keep(id, OutsideScene.light("halo", Color(0, 0, 0, 0)))
 			"daylight":  # what comes in at the portholes
 				return _keep(id, OutsideScene.light("halo", Color(0, 0, 0, 0)))
 			"veil":  # the glass clouded over, while the view behind it changes

@@ -7,6 +7,7 @@ render_mode unshaded, cull_back, depth_draw_never, blend_mix, shadows_disabled;
 
 uniform sampler2D shine : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 lamp = vec3(1.0);  // the lamps' light just now
+uniform vec3 back = vec3(0.0);  // the counter's backlight, coming up through the foot and round the edges
 
 vec3 room(vec3 way) {
 	float m = 2.0 * sqrt(way.x * way.x + way.y * way.y + (way.z + 1.0) * (way.z + 1.0)) + 0.001;
@@ -31,6 +32,8 @@ void fragment() {
 	float solid = thick * (0.36 + 0.42 * edge);
 	float wall = 0.045 + 0.40 * edge;
 	vec3 glow = off * (0.16 + 1.15 * edge) + vec3(glint) * vec3(1.0, 0.93, 0.8) * (0.42 + 0.3 * edge);
+	vec3 lit = back * (0.015 + 0.75 * edge + thick * (0.34 + 0.5 * edge));
+	glow += lit;
 	vec3 sum = glow + through * solid * 1.25 + vec3(0.42, 0.50, 0.47) * wall * 0.45;
 	float a = clamp(max(max(glow.r, glow.g), glow.b) * 0.62 + solid + wall, 0.03, 0.96);
 	ALBEDO = sum / a * lamp;

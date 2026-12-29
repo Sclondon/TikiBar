@@ -23,6 +23,7 @@ var _t := 1.0  # how far the light has turned, 0..1
 var _shown := ""  # the mood whose view and hologram are up
 var _veil := 1.0
 var _clock := 0.0
+var _focus := 0.0
 
 
 func _ready() -> void:
@@ -104,6 +105,9 @@ func _process(delta: float) -> void:
 	var wave: float = _last["shimmer"]
 	day.a = day.a * (1.0 + wave * sin(_clock * 1.7) + 0.5 * wave * sin(_clock * 2.9 + 1.0)) + 0.55 * (view.flash if view else 0.0)
 	Looks.named("daylight").albedo_color = day
+	if not is_equal_approx(_focus, main._focus):
+		_focus = main._focus
+		_backlight()
 
 
 func _swap() -> void:
@@ -117,7 +121,8 @@ static func _values(m: RoomMood) -> Dictionary:
 	return {"lamps": m.lamps, "lamp_colour": m.lamp_colour, "roof": m.roof, "roof_colour": m.roof_colour, "high": m.high,
 		"high_colour": m.high_colour, "ambient": m.ambient, "ambient_colour": m.ambient_colour, "exposure": m.exposure,
 		"lanterns": m.lanterns, "shelf": m.shelf, "pools": m.pools, "daylight": m.daylight, "shimmer": m.shimmer,
-		"veil": m.veil, "glow": m.glow}
+		"veil": m.veil, "glow": m.glow,
+		"backlight": m.backlight, "backlight_power": m.backlight_power, "cove": m.cove, "cove_power": m.cove_power}
 
 
 func _look(v: Dictionary) -> void:
@@ -136,7 +141,29 @@ func _look(v: Dictionary) -> void:
 	Looks.named("bits_glow").albedo_color = v["lanterns"]
 	var shelf: Color = v["shelf"]
 	Looks.named("glow_panel").albedo_color = shelf
-	Looks.named("bottles").emission = Color(shelf.r / 0.86, shelf.g * 0.82 / 0.70, shelf.b * 0.54 / 0.50)  # that panel shines through the bottles before it
+	Looks.named("bottles").emission = shelf.lerp(Color.WHITE, 0.4)  # that panel shines through the bottles before it
 	Looks.named("pool").albedo_color.a = v["pools"]
 	Looks.named("veil").albedo_color = Color(v["veil"], Looks.named("veil").albedo_color.a)
 	Looks.set_glow(v["glow"])
+	_backlight()
+	var cove: Color = v["cove"]
+	Looks.named("bar_wash").albedo_color = Color(cove, clampf(v["cove_power"], 0.0, 4.0))
+
+
+## The lit stone on the counter, and what it does to the drinks. The drink over its card has left it behind.
+func _backlight() -> void:
+	var c: Color = _last["backlight"]
+	var power: float = _last["backlight_power"]
+	var bright := c.lerp(Color.WHITE, 0.05)
+	power = maxf(power, 0.0)
+	Looks.named("bar_stone").albedo_color = Color(bright.r, bright.g, bright.b) * (1.5 * power)
+	_room.behind.light_color = c
+	_room.behind.light_energy = 9.0 * power
+	var lit := Color(c.r * power, c.g * power, c.b * power)
+	DrinkModels.backlight(lit, lit * (1.0 - main._focus))
+
+
+## The dev panel's knobs: changes one of the numbers the room is lit by, until the mood is changed.
+func tune(what: String, value: Variant) -> void:
+	_last[what] = value
+	_look(_last)

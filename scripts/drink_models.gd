@@ -69,6 +69,9 @@ static func look(id: String, shown := false) -> Material:
 		m.emission_enabled = true  # pale glaze goes grey in the lamps without a little of its own
 		m.emission_texture = m.albedo_texture
 		m.emission_energy_multiplier = 0.2
+		m.rim_enabled = true  # light cannot come through a mug: the backlight (BarRoom.behind) draws its outline instead
+		m.rim = 1.0
+		m.rim_tint = 0.2
 		m.resource_name = id
 		_looks[key] = m
 	elif id == "drink_flame":
@@ -90,10 +93,24 @@ static func look(id: String, shown := false) -> Material:
 
 ## The lamps' light on everything drawn by the drink shaders: `bar` on the counter, `shown` on the drink over its card.
 static func light(bar: Color, shown: Color) -> void:
+	bar = _calm(bar)
+	shown = _calm(shown)
 	for id in ["drink_glass", "drink_sheen"]:
 		(look(id) as ShaderMaterial).set_shader_parameter("lamp", Vector3(bar.r, bar.g, bar.b))
 		(look(id, true) as ShaderMaterial).set_shader_parameter("lamp", Vector3(shown.r, shown.g, shown.b))
 
+
+## The counter's backlight in everything it can shine through: `shown` is what the drink over its card still gets.
+static func backlight(bar: Color, shown: Color) -> void:
+	for id in ["drink_glass", "drink_sheen"]:
+		(look(id) as ShaderMaterial).set_shader_parameter("back", Vector3(bar.r, bar.g, bar.b))
+		(look(id, true) as ShaderMaterial).set_shader_parameter("back", Vector3(shown.r, shown.g, shown.b))
+
+
+## Most of the way to white light of the same strength: in a blue room a drink must keep the colour it was given.
+static func _calm(c: Color) -> Color:
+	var l := c.r * 0.35 + c.g * 0.45 + c.b * 0.2
+	return c.lerp(Color(l, l, l), 0.75)
 
 ## Melts pieces ([Mesh, Transform3D] each) into two meshes, one surface a material: the solid ones, which throw
 ## shadows, and the clear glass, which does not and is drawn after them.

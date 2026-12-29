@@ -85,6 +85,24 @@ not theirs**, and nobody has listened to the music.
   over 20 draws a frame. The card's own buttons still are (an open card is about 210 draws in all, as before the moods).
 - Turning off shadow meshes, detail levels and tangents in the models' imports saved 3 MB; new models want the same.
 
+## The backlit bar and the moods' light (2026-12-29, branch `bar-glow`)
+
+The user's words (through the orchestrator): "The drinks on the bar should be back lit like at fancy bars, and the lighting
+in the bar needs to change to match the mood". **Everything below is our pick**, not seen by them yet:
+
+- A strip of lit stone in the bar top under the drinks, a low lit panel behind them under a bamboo rail, and hidden strips
+  that wash the bar's front, the inside of the canopy and the foot of the seating (`tools/build_bar_glow.py`).
+- Sunset: golden amber, coral stone. Storm: lamps low and amber, violet stone and shelves. Deep sea: blue lamps, aqua stone and
+  shelves, the lanterns left warm. All of it is numbers in `moods/*.tres` (`backlight`, `cove`, `shelf`, lamps, roof...), turning
+  over with the mood. `totem_uplight` and `totem_glow` are there for the totems, which are lit by other code.
+- How it is faked: the stone and shelf panels are one pale picture (`onyx.png`) coloured by the mood; spilled light is
+  added pictures (`bar_wash`); drinks, ice and glass get the uniform `back` in the two drink shaders, which brings out the
+  drink's **own** colour, brightest at its foot. Light cannot pass a mug, so one round light in the middle, that only the
+  counter's drinks are on (`BACKLIT_LAYER`), draws their rims. No new shader programs (126 before and after).
+- The lamps' colour reaches drinks only by a quarter (`DrinkModels._calm`), or a red drink went grey in the blue room.
+- Anything added must be drawn below render priority 20, so the dark sheet behind an open drink covers it. A drink over its
+  card gets no backlight (`Moods._backlight`, by `main._focus`).
+
 ## The glasses and what stands in them (2026-12-28, live the same day)
 
 The user's words, through the orchestrator (2026-12-28): "Lets make high quality tiki theme cocktail glasses and classic

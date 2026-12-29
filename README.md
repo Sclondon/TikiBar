@@ -79,7 +79,7 @@ G="/c/Program Files (x86)/Steam/steamapps/common/Godot Engine/godot.windows.opt.
 "$B" -b --factory-startup --python tools/render_ingredients.py    # the cards' ingredient pictures, one sheet (GPU, 5 min)
 "$B" -b --factory-startup --python tools/make_room_textures.py    # leaves, wicker, cushion cloth, glow, the sheet of small pictures
 "$B" -b --factory-startup --python tools/build_tiki_room.py       # the same for build_canopy, build_barware, build_decor,
-                                   # build_bottles, build_jukebox. Sizes they share: tools/room_shapes.py
+                                   # build_bar_glow (the backlit counter), build_bottles, build_jukebox. Sizes they share: tools/room_shapes.py
 "$B" -b tools/decor.blend --python tools/look_parts.py -- <full path to an out dir>   # every model of a library from four sides and above
 "$B" -b --factory-startup --python tools/build_mugs.py -- make tiki_mug <full path for a picture>   # one sculpted vessel (tools/mug_designs.py), about 1 min; all ten, then:
 "$B" -b --factory-startup --python tools/build_mugs.py -- join    # models/tiki_mugs.glb, its two pictures, tools/mug_places.json
@@ -102,6 +102,7 @@ Always run `tools/patch_web_gl.js` on a new export (GameCommon's fix for the bro
 
 ## Tests
 
+- `tests/backlight.gd`: stills of the backlit counter close up, a clear, a dark and two mug drinks, in every mood.
 - `tests/costs.gd`: what each thing in the opening view costs.
 - `tests/save.gd`: 58 checks of saving and joining lists (starters, both sides edited, deletions, failed load, the first
   version's files, two accounts on one browser, damage, unknown glasses and fields) and of reading a drink's words. Run it after any change to `drink_book.gd` or `account_link.gd`.

@@ -50,5 +50,6 @@ func _process(_delta: float) -> void:
 				parts.append_array(_items[id][1])
 		_made[q] = DrinkModels.melt(parts)
 		for n: Node in _made[q]:
+			(n as MeshInstance3D).layers = 1 | BarRoom.BACKLIT_LAYER
 			add_child(n)
 	_stale.clear()

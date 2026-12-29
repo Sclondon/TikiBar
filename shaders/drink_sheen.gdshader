@@ -7,6 +7,7 @@ render_mode unshaded, cull_back;
 
 uniform sampler2D shine : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 lamp = vec3(1.0);
+uniform vec3 back = vec3(0.0);  // the counter's backlight: it shines up through whatever lets light through
 varying vec3 spot;
 
 vec3 room(vec3 way) {
@@ -75,5 +76,23 @@ void fragment() {
 			o += off * (0.08 + 0.55 * edge) + vec3(glint * 0.35);
 		}
 	}
-	ALBEDO = o * lamp;
+	o *= lamp;
+	// how much of the backlight gets through, and the colour it comes out in: the drink's own, so that a dark one glows
+	// deep and a pale one nearly white; the light's colour only leans on it
+	float power = max(back.r, max(back.g, back.b));
+	vec3 hue = mix(back, vec3(power), 0.55);
+	vec3 rich = c / max(max(c.r, max(c.g, c.b)), 0.06);
+	rich *= 0.35 + 0.65 * rich;
+	if (kind == 0) {
+		float foot = clamp(1.0 - h, 0.0, 1.0);
+		o *= 1.0 - 0.30 * min(power, 1.0) * (1.0 - foot);
+		o += hue * rich * (0.20 + 0.34 * dot(c, vec3(0.3, 0.5, 0.2))) * (h <= 1.0 ? 0.25 + 1.9 * foot * foot + 0.5 * edge : 0.55);
+	} else if (kind == 1 || kind == 7) {
+		o += hue * mix(rich, vec3(1.0), 0.22) * 0.20 * (1.15 - 0.5 * up);
+	} else if (kind == 2 || kind == 3) {
+		o += hue * mix(rich, vec3(1.0), 0.30) * (0.12 + 0.42 * edge) * (1.2 - 0.5 * up);
+	} else {  // metal, paper: it only catches their edges
+		o += back * (0.05 + 0.55 * edge) * (1.25 - 0.8 * up);
+	}
+	ALBEDO = o;
 }
