@@ -117,7 +117,8 @@ static func _values(m: RoomMood) -> Dictionary:
 	return {"lamps": m.lamps, "lamp_colour": m.lamp_colour, "roof": m.roof, "roof_colour": m.roof_colour, "high": m.high,
 		"high_colour": m.high_colour, "ambient": m.ambient, "ambient_colour": m.ambient_colour, "exposure": m.exposure,
 		"lanterns": m.lanterns, "shelf": m.shelf, "pools": m.pools, "daylight": m.daylight, "shimmer": m.shimmer,
-		"veil": m.veil, "glow": m.glow}
+		"veil": m.veil, "glow": m.glow,
+		"totem_uplight": m.totem_uplight, "totem_glow": m.totem_glow}
 
 
 func _look(v: Dictionary) -> void:
@@ -140,3 +141,4 @@ func _look(v: Dictionary) -> void:
 	Looks.named("pool").albedo_color.a = v["pools"]
 	Looks.named("veil").albedo_color = Color(v["veil"], Looks.named("veil").albedo_color.a)
 	Looks.set_glow(v["glow"])
+	Looks.light_totems(v["totem_uplight"], v["totem_glow"])

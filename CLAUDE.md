@@ -133,6 +133,27 @@ is our pick**, and they have not seen it yet: which vessels, every design, the w
   (126 programs; desktop Chrome on this PC: about 30 s the first time, 3 s after; the live version 26 s and 78 programs).
 - A model whose name ends in `_wheel` vanishes on import (Godot makes it a vehicle's wheel): keep `nodes/use_name_suffixes=false`.
 
+## The totems' lamps and glow (2026-12-29, branch `totem-glow`, not live)
+
+The user's words: "The tikis need spot lights from below looking up at them and like glowing eyes or mouths or led rim
+enhancements (also keep the plain wood versions)". Which totem glows how, the colours and strengths are our pick; so is all eight glowing.
+
+- **Snarler (a)**: ember eyes on both faces. **Shouter (b)**: fire down the throat, teeth and tongue dark against it, the small grin lit from behind, a
+  point in each drilled eye. **Dreamer (c)**: thin lines of light along the leaf, the brow, the lids and the beard. **Grinner (d)**: lit rings in
+  the belly, slot pupils, a glint up each front feather. Drawn in `GLOWS` in `tools/bake_totem_light.py`.
+- **Plain or glowing, by place**: `TOTEM_GLOWS` in `bar_room.gd` (0 at the back, on round by the left; k and k + 4 are the same carving), or
+  `room.glow_totem(k, false)`. Same model and wood picture either way: the models, .blend and pictures of the plain ones are untouched.
+- **No real lights.** `textures/totems_light.png` holds, for every spot of the carving: red = the light of two lamps at the foot, with its shadows;
+  green = what glows; blue = that glow on the wood round it. Lamps and glow were really there in Cycles. The brass lamps are
+  `models/totem_uplight.glb` (their places must match `LAMPS` in the bake); their lenses and haze are the `halo` picture, added.
+- The old warm light (`faces`, `TOTEM_LAYER`) is off while the lamps are on, and comes back as the dev panel's "Totems: uplights" goes to 0.
+- Colours: `totem_uplight` and `totem_glow` in the mood files. Strengths and breathing: `Looks.uplight`, `totem_glow`, `totem_breath`.
+  An open drink's dark sheet covers them by itself.
+- **Decision: one more small shader, `shaders/totem.gdshader`** (Claude's pick), for the totems AND the jukebox's body, instead of the standard
+  material they shared. A standard material can add one light picture in one colour; this needs two colours, or a second skin drawn over each
+  totem. Swapping both keeps the first load at 126 programs. Keep them on the same one.
+- On a phone's opening view no totem shows: one is straight behind the bottle tower and the next two are off the sides. They show from about 15 degrees round.
+
 ## The round bar (built 2026-12-26, live 2026-12-27, layout stage)
 
 The user's words (through the orchestrator): "We'll need bottles for all the different types of alcohol to put on the

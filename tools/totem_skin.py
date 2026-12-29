@@ -59,6 +59,7 @@ class Skin:
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
         wy = noise((H, W), log.tall * 2.2, 5, seed) * 0.0035 / cz
         wx = noise((H, W), log.tall * 2.2, 5, seed + 1) * 0.0035 / cx
+        self.wander = (yy + wy, xx + wx)
         D, T, K, E = (sample(a, yy + wy, xx + wx) for a in (D, T, K, E))
         D = blur(D, 0.0021 / cz, 0.0021 / cx)
         E = blur(E, 0.0021 / cz, 0.0021 / cx)

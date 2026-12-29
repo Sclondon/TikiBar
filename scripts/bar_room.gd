@@ -8,6 +8,9 @@ const BOTTLES_PER_BAY := 7  # between two canopy posts, on each shelf
 const BOTTLE_SCALE := 1.15
 const CANOPY_LAYER := 4  # the light over the bottles passes it by: lit from so near, the straw outshone the hologram
 const TOTEM_LAYER := 2  # only the totems are on it, for the one light meant for them
+## Which of the eight totems glow (false = the plain wood). Places go round from the back; k and k + 4 are the same carving:
+## 0 the snarler, 1 the shouter, 2 the dreamer, 3 the grinner.
+const TOTEM_GLOWS := [true, true, true, true, true, true, true, true]
 
 var outside: OutsideView
 var hologram: Node3D  # stand a hologram here: clear for 0.8 m up and 0.9 m across
@@ -15,10 +18,12 @@ var drink_places: Array[Vector3] = []
 var roof: OmniLight3D  # the light up in the roof, and the one straight down: the moods set them (moods.gd)
 var high: DirectionalLight3D
 var veil: MeshInstance3D  # the portholes' glass clouded over, for a moment, while the view behind it changes
+var faces: OmniLight3D  # low and warm on the totems alone: stands in for the lamps at their feet when those are off
 var lamps: Array[OmniLight3D] = []  # the lantern lights and the light over the tower; main.gd flickers them
 
 var _model: Node3D
 var _barware: Node3D
+var _carvings: Array[MeshInstance3D] = []  # the eight totems, by place
 var _bays: Array[MeshInstance3D] = []  # the tower's bottles, a bay each
 
 
@@ -91,12 +96,17 @@ func _furnish() -> void:
 		put.call("puffer" if k % 2 else "globe", slot + TAU / 16, 2.1, 4.0 if k % 2 else 3.92, PI, 0.8)
 	for p in places("place_stool_"):
 		put.call("stool", atan2(p.origin.x, p.origin.z), 3.4, 0.0, 0.0, 1.0)
+	var lights := (load("res://models/totem_uplight.glb") as PackedScene).instantiate() as Node3D
+	var feet := places("place_totem_")
+	for k in feet.size():  # two lamps in the soil at each totem's foot
+		(quarters[int(floor(fposmod(PI + k * TAU / 8, TAU) / (TAU / 4)))] as Array).append([lights, feet[k]])
 	for q in 4:
 		var m := Looks.melt(quarters[q])
 		m.name = "decor_%d" % q
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
 	lib.free()
+	lights.free()
 
 
 ## A model built round the room's middle, as it is.
@@ -109,31 +119,28 @@ func _fixed(model: String) -> Node3D:
 	return n
 
 
-## Four carved totems, each twice: across the room from itself.
+## Four carved totems, each twice: across the room from itself. Each place is a mesh of its own, glowing or plain wood.
 func _totems() -> void:
 	var at := places("place_totem_")
-	for i in 4:
-		var n := (load("res://models/totem_%s.glb" % "abcd"[i]) as PackedScene).instantiate() as Node3D
-		_stand(n, [at[i], at[i + 4]], "totem_%d" % i)
+	for k in at.size():
+		var n := (load("res://models/totem_%s.glb" % "abcd"[k % 4]) as PackedScene).instantiate() as Node3D
+		var m := Looks.melt([[n, at[k]]])
 		n.free()
-
-
-## Copies of one model at many places, melted into one mesh for each quarter of the room, so what is behind the
-## camera is not drawn.
-func _stand(src: Node3D, at: Array, id: String) -> void:
-	var quarters := {}
-	for p: Transform3D in at:
-		var way := p.origin if p.origin.length() > 0.1 else p.basis.z  # (booths are marked at the middle, turned)
-		var q := 0 if at.size() == 1 else int(floor(fposmod(atan2(way.x, way.z), TAU) / (TAU / 4)))
-		if not quarters.has(q):
-			quarters[q] = []
-		quarters[q].append([src, p])
-	for q in quarters:
-		var m := Looks.melt(quarters[q])
-		m.name = "%s_%d" % [id, q]
+		m.name = "totem_%d" % k
 		m.layers = 1 | TOTEM_LAYER
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
+		_carvings.append(m)
+		glow_totem(k, TOTEM_GLOWS[k])
+
+
+## Has the totem at place k (0..7) glow, or be the plain wood.
+func glow_totem(k: int, on: bool) -> void:
+	_carvings[k].set_surface_override_material(0, Looks.carved("totem_lit" if on else "totem"))
+
+
+func totem_glows(k: int) -> bool:
+	return _carvings[k].get_surface_override_material(0) == Looks.carved("totem_lit")
 
 
 ## The daylight in the portholes and under them, and the veil on their glass.
@@ -237,9 +244,9 @@ func _lights() -> void:
 	roof.position = Vector3(0, 5.6, 0)
 	add_child(roof)
 	# low in the middle and warm, seen by nothing but the totems: as from the floor lanterns, up over every face
-	var faces := OmniLight3D.new()
+	faces = OmniLight3D.new()
 	faces.light_color = Color("ffa050")
-	faces.light_energy = 2.2
+	set_faces()
 	faces.omni_range = 12.0
 	faces.omni_attenuation = 0.4
 	faces.light_cull_mask = TOTEM_LAYER
@@ -248,6 +255,12 @@ func _lights() -> void:
 	high = DirectionalLight3D.new()  # straight down, as from the roof's lanterns: the thatch's outer side, palms, seating
 	high.rotation_degrees = Vector3(-90, 0, 0)
 	add_child(high)
+
+
+## The old warm light on the totems gives way as the lamps at their feet come up.
+func set_faces() -> void:
+	faces.light_energy = 2.2 * clampf(1.0 - Looks.uplight, 0.0, 1.0)
+	faces.visible = faces.light_energy > 0.0
 
 
 func _lamp(at: Vector3, tint: Color, reach: float, share: float) -> OmniLight3D:
