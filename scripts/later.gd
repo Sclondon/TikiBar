@@ -13,6 +13,15 @@ const THINGS := ["res://sounds/sunset.ogg", "res://sounds/storm.ogg", "res://sou
 	"res://models/fish_b.res", "res://textures/fish.png", "res://textures/sky_storm.png", "res://textures/sky_reef.png",
 	"res://textures/rain_glass.png", "res://textures/rain_fall.png"]  # the same list is left out in export_presets.cfg
 
+## What web/shell.html does, for a page that does not know of the file (its `engine` is the page's own).
+const ASK := """(function get() {
+	fetch('index.later.pck').then(function (r) { return r.ok ? r.arrayBuffer() : Promise.reject(r.status); }).then(function (bytes) {
+		engine.copyToFS('/later.pck', bytes);
+		window.tikiBarLaterHere = true;
+		window.tikiBarLater();
+	}).catch(function () { setTimeout(get, 4000); });
+})();"""
+
 static var here := false
 
 var _callback: JavaScriptObject
@@ -26,6 +35,8 @@ func _ready() -> void:
 	JavaScriptBridge.get_interface("window").tikiBarLater = _callback
 	if JavaScriptBridge.eval("!!window.tikiBarLaterHere", true):
 		_take([])
+	elif not JavaScriptBridge.eval("!!window.tikiBarLaterAsked", true):  # a page from before there was one, kept by the browser
+		JavaScriptBridge.eval(ASK, true)
 
 
 func _take(_args: Array) -> void:

@@ -245,6 +245,7 @@ const engine = new Engine(GODOT_CONFIG);
 	const line = statusProgress.firstElementChild;
 	// The second file (scripts/later.gd): asked for as soon as the big ones are in, handed over once the engine runs.
 	let later = null;
+	window.tikiBarLaterAsked = true;
 	function fetchLater() {
 		const get = () => fetch('index.later.pck').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
 			.catch(() => new Promise((again) => setTimeout(() => again(get()), 4000)));

@@ -169,7 +169,7 @@ The user's words: "Can we speed up the loading without compromising any visuals?
 - **The list must fit every browser.** Godot puts a few lines for headsets in each source if the browser has the multiview extension. Chrome has it, WebKit
   does not, so a list from Chrome matched 0 of 36 there and everything was made twice. `S.same` in the patch gives both the same words.
 - **A second file**, `index.later.pck` (3.4 MB, `scripts/later.gd`, made by `tools/pack_later.gd`): all the music and the views of every mood but the first, fetched while the
-  engine starts. Until it is there a changed mood keeps its glass clouded and the music waits; a kept storm or deep sea keeps the totem up for it. **New music or a new mood's
+  engine starts. Until it is there a changed mood keeps its glass clouded and the music waits; a kept storm or deep sea keeps the totem up for it. The game asks for the file itself if the page did not (an old page kept by the browser: Pages lets it for ten minutes). **New music or a new mood's
   models and pictures**: add them to `Later.THINGS` and to `exclude_filter` (the packer refuses if one is missing).
 - **Export with `sh tools/export_web.sh`**: an export by hand leaves the second file and the patches out.
 - Checks: `tests/load_time.cjs` (where the wait goes, first and second visit, slower lines, the longest frame of each first thing) and
