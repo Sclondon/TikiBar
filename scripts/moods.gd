@@ -13,7 +13,6 @@ const VEIL := 0.6  # for the glass to cloud over, and again to clear: the view i
 var main: Node3D
 var keep_in := "user://bar_room.cfg"  # "" = remember nothing (the tests)
 var sound := BarSound.new()
-var later := Later.new()  # the other moods' views and all the music, in a web build
 var mood: RoomMood
 
 var _room: BarRoom
@@ -30,8 +29,6 @@ var _focus := 0.0
 func _ready() -> void:
 	_room = main.room
 	add_child(sound)
-	add_child(later)
-	later.came.connect(sound.again)
 	_room.hologram.add_child(_holo)
 	var cfg := ConfigFile.new()
 	var id := ""
@@ -40,8 +37,7 @@ func _ready() -> void:
 		sound.on = bool(cfg.get_value("room", "sound", true))
 	mood = _find(id)
 	_look(_values(mood))
-	if _here():
-		_swap()  # the first view is behind the clouded glass, which clears as the game opens
+	_swap()  # the first view is behind the clouded glass, which clears as the game opens
 	sound.play(mood.music)
 
 
@@ -102,7 +98,7 @@ func _process(delta: float) -> void:
 		Looks.named("veil").albedo_color.a = smoothstep(0.0, 1.0, _veil)
 		_room.veil.visible = _veil > 0.0
 		_holo.show_amount = 1.0 - _veil
-		if _veil == 1.0 and clouding and _here():  # (else the glass stays clouded until it has come)
+		if _veil == 1.0 and clouding:
 			_swap()
 	var view := _room.outside.current as OutsideScene
 	var day: Color = _last["daylight"]
@@ -112,16 +108,6 @@ func _process(delta: float) -> void:
 	if not is_equal_approx(_focus, main.light.on):
 		_focus = main.light.on
 		_backlight()
-
-
-## Has this mood's view arrived? (Always, but in a web build's first seconds.)
-func _here() -> bool:
-	return Later.here or ResourceLoader.exists(mood.hologram)
-
-
-## Is the mood that is on the one to be seen?
-func settled() -> bool:
-	return _shown == mood.id
 
 
 func _swap() -> void:

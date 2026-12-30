@@ -31,11 +31,6 @@ func play(path: String) -> void:
 	_apply()
 
 
-## The music has arrived.
-func again() -> void:
-	_apply()
-
-
 func _input(event: InputEvent) -> void:
 	if not _pressed and (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey) and event.is_pressed():
 		_pressed = true
@@ -53,8 +48,6 @@ func _apply() -> void:
 		if _players[i].stream and _players[i].stream.resource_path == _path:
 			_now = i
 			return
-	if not ResourceLoader.exists(_path):  # not come yet (Later): `again` when it has
-		return
 	_now = 0 if _levels[0] <= _levels[1] else 1
 	var p := _players[_now]
 	p.stream = load(_path)
