@@ -200,7 +200,7 @@ window.totemReady = new Promise((done) => {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":17083612,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":13469804,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -261,16 +261,34 @@ const engine = new Engine(GODOT_CONFIG);
 		return;
 	}
 	const line = statusProgress.firstElementChild;
-	window.totemReady.then(() => engine.startGame({
+	// The second file (scripts/later.gd): asked for as soon as the big ones are in, handed over once the engine runs.
+	let later = null;
+	window.tikiBarLaterAsked = true;
+	function fetchLater() {
+		const get = () => fetch('index.later.pck').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+			.catch(() => new Promise((again) => setTimeout(() => again(get()), 4000)));
+		return later || (later = get());
+	}
+	// (and the drawing programs, asked for ahead of the engine: tools/patch_web_gl.js, tools/web_shaders.json)
+	const asked = window.__shaders ? Promise.race([window.__shaders.asked, new Promise((r) => setTimeout(r, 2500))]) : null;
+	Promise.all([window.totemReady, asked]).then(() => engine.startGame({
 		'onProgress': function (current, total) {
 			if (current > 0 && total > 0) {
 				line.style.transform = 'scaleX(' + Math.min(current / total, 1) + ')';
 				if (current >= total) {
+					fetchLater();
 					statusProgress.classList.add('done');
 				}
 			}
 		},
 	})).then(() => {
+		fetchLater().then((bytes) => {
+			engine.copyToFS('/later.pck', bytes);
+			window.tikiBarLaterHere = true;
+			if (window.tikiBarLater) {
+				window.tikiBarLater();
+			}
+		});
 		// normally the game has said so itself by now or soon will; never leave the totem over a bar that is running
 		setTimeout(window.barOpen, 20000);
 	}, displayFailureNotice);

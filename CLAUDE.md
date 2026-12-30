@@ -139,8 +139,7 @@ is our pick**, and they have not seen it yet: which vessels, every design, the w
 
 - **Live since 2026-12-29** (loading totem, backlit bar, spotlight, menu card, recipe screen, totem lights). At
   390x844: six drinks 99 to 101 draws and 282k to 293k triangles by mood; 56 dressed drinks up to 127 draws and 337k; an open card at
-  rest about 125 draws. 126 programs at first load, as before. Game file 17.1 MB, and 0.4 MB of loading pictures. Chrome on this PC: 20 s the
-  first time, 2.5 s after (the version before, measured the same way: 19 s and 1.8 s; the time is the programs', and varies with the PC's own cache).
+  rest about 125 draws. 126 programs at first load, as before. Game file 17.1 MB, and 0.4 MB of loading pictures. How long it takes to open: see How it loads fast.
 - The version before, 2026-12-28: six drinks 87 to 89 draws and 272k to 283k triangles by mood (deep sea dearest); 56 dressed
   drinks up to 117 draws and 338k. Game file 16.5 MB. **Aim (ours): under 320k in the opening view, file under 20 MB.**
   `tests/costs.gd` lists what each thing in the opening view costs.
@@ -153,6 +152,32 @@ is our pick**, and they have not seen it yet: which vessels, every design, the w
   purpose: every different kind is several programs for the browser to compile, and that is nearly all of the first load
   (126 programs; desktop Chrome on this PC: about 30 s the first time, 3 s after; the live version 26 s and 78 programs).
 - A model whose name ends in `_wheel` vanishes on import (Godot makes it a vehicle's wheel): keep `nodes/use_name_suffixes=false`.
+
+## How it loads fast (2026-12-29, live the same day)
+
+The user's words: "Can we speed up the loading without compromising any visuals?" (they play on an iPhone). The way is Claude's pick.
+
+- **What it was**: of 126 drawing programs 38 were ever drawn with. Godot's Compatibility renderer makes each lit material's plain and
+  instanced versions with every kind of light the moment the material appears, about 1.1 s each in Chrome, then the one it uses. The 89
+  never used were 22 of the 24 s spent on programs.
+- **Decision: programs are made on first draw, and the known ones while the game downloads.** Sirocco's page glue (live there since 2026-12-26; its
+  `docs/notes/phone-speed.md`), in `tools/patch_web_gl.js`; the engine is the stock one. `tools/web_shaders.json` is the list, all asked for at
+  once before the engine starts (`web/shell.html`), compiled by the browser's own threads. **When a shader or a kind of material or light changes, record it
+  again** (`tools/record_shaders.js` says how); an old list costs only time. Turned down: drawing materials fewer kinds of ways (changes the look), a
+  black lamp over everything (still makes the unused ones), a custom engine build (the user's to decide).
+- **The list must fit every browser.** Godot puts a few lines for headsets in each source if the browser has the multiview extension. Chrome has it, WebKit
+  does not, so a list from Chrome matched 0 of 36 there and everything was made twice. `S.same` in the patch gives both the same words.
+- **A second file**, `index.later.pck` (3.4 MB, `scripts/later.gd`, made by `tools/pack_later.gd`): all the music and the views of every mood but the first, fetched while the
+  engine starts. Until it is there a changed mood keeps its glass clouded and the music waits; a kept storm or deep sea keeps the totem up for it. The game asks for the file itself if the page did not (an old page kept by the browser: Pages lets it for ten minutes). **New music or a new mood's
+  models and pictures**: add them to `Later.THINGS` and to `exclude_filter` (the packer refuses if one is missing).
+- **Export with `sh tools/export_web.sh`**: an export by hand leaves the second file and the patches out.
+- Checks: `tests/load_time.cjs` (where the wait goes, first and second visit, slower lines, the longest frame of each first thing) and
+  `tests/same_picture.cjs` (two builds with the same clock and dice, compared pixel by pixel; run a build against itself for the graphics card's own noise).
+- Before and after on this PC, first visit: Chrome 26 to 2.7 s, WebKit 27 to 2.6 s; WebKit took 27 s on every visit, now about 3.3 s. At 20 Mbps: 37 to 12 s.
+- **Do not listen in on the sound (`AudioNode.prototype.connect`) in a WebKit check**: it freezes Playwright's WebKit here, whatever the build. It cost a needless
+  step back to the old build on the day this went live. Watch a page from the test's own clock, never by the page's.
+- What is left: the download (9.7 MB engine, 13.5 MB game), then about 2 s of engine start, building the room and first frames on this PC. Joining the
+  room's models on whole arrays instead of SurfaceTool, or ahead of time, was dropped: 0.1 to 0.4 s, against more to download or a gain within the noise.
 
 ## The loading screen (2026-12-29, live the same day)
 
@@ -336,8 +361,8 @@ on the left.
   four sides and the top.
 - Bamboo poles get a node bulge every 0.35 m and the picture's node ring is laid on each bulge.
 - The bar's front faces Blender -Y, which is Godot +Z (toward the camera).
-- Web: `textures/vram_compression/import_etc2_astc` is on (export refuses without it); patch `index.js` with
-  `tools/patch_web_gl.js` after every export. Saving checked in headless Chrome inside an iframe: the file lands in
+- Web: `textures/vram_compression/import_etc2_astc` is on (export refuses without it); export with `sh tools/export_web.sh`, which
+  also makes the second file and patches `index.js`. Saving checked in headless Chrome inside an iframe: the file lands in
   IndexedDB (`/userfs/godot/app_userdata/Tiki Bar/cocktails.json`).
 
 ## One bar for everybody (live since 2026-12-29, site PR #345)
